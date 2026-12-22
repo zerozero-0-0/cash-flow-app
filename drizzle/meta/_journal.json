@@ -15,6 +15,13 @@
       "when": 1797934407284,
       "tag": "0001_views",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797934808055,
+      "tag": "0002_label_ledger",
+      "breakpoints": true
     }
   ]
 }

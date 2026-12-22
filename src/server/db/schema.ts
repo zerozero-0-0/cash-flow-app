@@ -152,6 +152,29 @@ export const bridgeTransactionLabels = pgTable(
   ],
 );
 
+/**
+ * 1行＝1明細への指定。確定の保護を反映した台帳で、対応する明細が今ないものも残す。
+ * 明細が一時的に消えたり摘要が変わったりしても、確定した内容を失わないために使う
+ */
+export const labelLedger = pgTable(
+  "label_ledger",
+  {
+    contentHash: text("content_hash").notNull(),
+    seq: integer().notNull(),
+    date: date().notNull(),
+    institutionName: text("institution_name").notNull(),
+    accountName: text("account_name").notNull(),
+    description: text().notNull(),
+    amount: yen(),
+    type: text({ enum: ["expense", "income"] }).notNull(),
+    excluded: boolean().notNull(),
+    labels: jsonb()
+      .$type<{ name: string; status: "auto" | "confirmed" | "needs_review" }[]>()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.contentHash, t.seq] })],
+);
+
 /** 1行＝月×収支×カテゴリ。MEの集計値で、明細のない月の表示と検証に使う */
 export const factMonthlySummaries = pgTable(
   "fact_monthly_summaries",

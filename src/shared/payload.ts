@@ -2,10 +2,11 @@ import { z } from "zod";
 import { addMonths, lastDayOf, monthOf, monthsBetween, toJstDate } from "./date.ts";
 
 const MAX_RANGE_MONTHS = 24;
+const MAX_SUMMARY_MONTHS = 36;
 const MAX_TRANSACTIONS = 20_000;
 
 /** 全角・半角や空白の揺れを吸収する */
-const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim();
+export const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim();
 
 /** NUL文字と片割れのサロゲートはPostgreSQLに保存できない */
 const string = (max: number) =>
@@ -198,7 +199,18 @@ function checkLabels({ labels }: Shape, report: Report) {
   });
 }
 
-function checkSummaryAndAnalysis({ monthly_summary, analysis }: Shape, report: Report) {
+function checkSummaryAndAnalysis(
+  { exported_at, monthly_summary, analysis }: Shape,
+  report: Report,
+) {
+  // 離れた月が1行混ざるだけで、画面がその間の全部の月を並べてしまう
+  const newest = monthOf(toJstDate(new Date(exported_at)));
+  const oldest = addMonths(newest, -MAX_SUMMARY_MONTHS);
+  monthly_summary.forEach((s, index) => {
+    if (s.month < oldest || s.month > newest) {
+      report("書き出した月より後か、古すぎる月です", "monthly_summary", index, "month");
+    }
+  });
   reportDuplicates(
     monthly_summary.map((s) => JSON.stringify([s.month, s.type, s.category])),
     "同じ月・収支・カテゴリが2回あります",

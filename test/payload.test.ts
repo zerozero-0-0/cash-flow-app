@@ -100,6 +100,16 @@ describe("payloadSchema", () => {
     expect(at("2024-11-30", "2026-12-20")).toEqual(["range: 期間が24か月を超えています"]);
   });
 
+  it.each([
+    ["2023-12", 0],
+    ["2023-11", 1],
+    ["2027-01", 1],
+    ["9999-12", 1],
+  ])("月次集計の月 %s", (month, expected) => {
+    const monthly_summary = [{ month, type: "expense" as const, category: "食費", amount: 1 }];
+    expect(issues(payload({ monthly_summary }))).toHaveLength(expected);
+  });
+
   it("全角・半角だけが違うラベル名は同じとみなす", () => {
     const names = ["ＡＢＣ", "ABC"].map((name) => ({ name, parent: null }));
     expect(issues(payload({ label_definitions: names })).join()).toContain("2回定義");
