@@ -1,0 +1,9 @@
+# 必要なものだけを渡す。.env や実データがイメージに入るのを防ぐ
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vite.config.ts
+!drizzle
+!src
