@@ -53,6 +53,7 @@ pnpm dev          # http://localhost:5173
 | `pnpm check` | フォーマット、リント、型チェック |
 | `pnpm test` | テスト（開発用PostgreSQLが必要） |
 | `pnpm build` | 画面のビルド |
+| `./scripts/smoke.sh` | 本番用の構成を使い捨てで起動し、認証とバックアップを確認 |
 | `pnpm db:generate` | `schema.ts`の変更からマイグレーションを生成 |
 
 ## 文書
