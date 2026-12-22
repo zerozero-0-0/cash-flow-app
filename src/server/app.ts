@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -11,6 +13,7 @@ import type { Db } from "./db/client.ts";
 import { describeError } from "./errors.ts";
 import { ingest } from "./ingest/ingest.ts";
 
+const WEB_ROOT = fileURLToPath(new URL("../../dist/web", import.meta.url));
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const HTTP_STATUS = { accepted: 200, held: 202, rejected: 422 } as const;
 
@@ -71,6 +74,8 @@ export function createApp({ db, auth, keys }: Options) {
   // /api/ingest は上で応答を返すため、ここには来ない
   app.use("*", guards.site);
   app.route("/api", createApi(db));
+  app.all("/api/*", (c) => c.json({ error: "見つかりません" }, 404));
+  app.use("*", serveStatic({ root: WEB_ROOT }));
 
   return app;
 }
