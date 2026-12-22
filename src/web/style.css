@@ -1,0 +1,294 @@
+:root {
+  color-scheme: light dark;
+  --page: #f6f6f5;
+  --surface: #ffffff;
+  --text: #191919;
+  --text-muted: #666666;
+  --line: #e3e3e1;
+  --accent: #1b64be;
+  --selected: #eaf2fc;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  /* カテゴリの色。隣り合う色を見分けられる順なので、並べ替えない */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --series-other: #a3a3a0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111111;
+    --surface: #191919;
+    --text: #efefef;
+    --text-muted: #9c9c9c;
+    --line: #333333;
+    --accent: #6aabf1;
+    --selected: #1d2a3a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --series-other: #767674;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    15px/1.6 system-ui,
+    "Hiragino Sans",
+    "Noto Sans JP",
+    sans-serif;
+}
+#root {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px 16px 64px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 18px;
+}
+h2 {
+  font-size: 16px;
+}
+h3 {
+  font-size: 14px;
+}
+a {
+  color: var(--accent);
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+nav {
+  display: flex;
+  overflow-x: auto;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+nav a {
+  padding: 10px 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+nav a:focus-visible {
+  outline-offset: -2px;
+}
+nav a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.notice {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--warning);
+  border-radius: 6px;
+}
+.notice.critical {
+  border-left-color: var(--critical);
+}
+.notice ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.notice li {
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.panel > h2 {
+  margin-bottom: 8px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 24px;
+}
+.month-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.month-picker button,
+.month-picker select {
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.month-picker button:disabled {
+  opacity: 0.4;
+}
+.total {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.chart {
+  width: 100%;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows button {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto 56px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.rows button:hover,
+.rows button[aria-pressed="true"] {
+  background: var(--selected);
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th {
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: left;
+}
+th.number {
+  text-align: right;
+}
+th,
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.description {
+  overflow-wrap: anywhere;
+}
+.date {
+  white-space: nowrap;
+}
+.scroll {
+  overflow-x: auto;
+}
+.tag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.tag.review {
+  border-color: var(--warning);
+}
+details {
+  margin-top: 12px;
+}
+summary {
+  cursor: pointer;
+}
+.indent {
+  padding-left: 24px;
+}
+.report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.report h2,
+.report h3 {
+  margin-top: 16px;
+}
+
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .transactions thead {
+    display: none;
+  }
+  .transactions tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .transactions td {
+    padding: 0;
+    border: 0;
+  }
+  .transactions td.wide {
+    grid-column: 1 / -1;
+  }
+}

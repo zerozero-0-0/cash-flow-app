@@ -108,7 +108,8 @@ describe("障害時", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await postWithKeys(new errors.JOSEError("Expected 200 OK"));
     expect(response.status).toBe(500);
-    expect(log).toHaveBeenCalledOnce();
+    // 画面をビルドしていないと、静的配信の警告も出る
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Accessの公開鍵を取得できません"));
     log.mockRestore();
   });
 
