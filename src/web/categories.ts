@@ -66,3 +66,28 @@ export const hasNegative = (categories: Category[]) => categories.some((c) => c.
 /** 割合の分母。マイナスを含む合計で割ると、100%を超えてしまう */
 export const positiveTotal = (categories: { amount: number }[]) =>
   categories.reduce((sum, c) => sum + Math.max(0, c.amount), 0);
+
+const node = (id: string, amount: number, color = "--text-muted"): Slice => ({ id, amount, color });
+const isDrawn = ({ amount }: Slice) => amount > 0;
+
+/** お金の流れの図の、入る側と出る側。合計が同じになるよう、マイナスは反対側に置く */
+export function toFlow(
+  { income, expense }: Pick<Months["months"][number], "income" | "expense">,
+  palette: Palette,
+) {
+  const slices = toSlices(expense.categories, palette);
+  const refund = positiveTotal(slices) - expense.total;
+  const surplus = income.total - expense.total;
+  return {
+    inflows: [
+      node("in:収入", income.total),
+      node("in:マイナスの支出（返金など）", refund),
+      node("in:貯蓄などから", -surplus, OTHER_COLOR),
+    ].filter(isDrawn),
+    outflows: [
+      ...slices,
+      node("out:マイナスの収入", -income.total),
+      node("out:手元に残った分", surplus),
+    ].filter(isDrawn),
+  };
+}

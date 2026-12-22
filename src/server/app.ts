@@ -79,8 +79,11 @@ export function createApp({ db, auth, keys }: Options) {
     "*",
     serveStatic({
       root: WEB_ROOT,
-      // 更新後に、古いHTMLが消えたファイルを読みに行かないようにする
-      onFound: (_path, c) => c.header("Cache-Control", "no-cache"),
+      onFound: (_path, c) => {
+        // assetsは内容が変わると名前も変わる。HTMLは、更新後に消えたファイルを指さないよう毎回確かめる
+        const isAsset = c.req.path.startsWith("/assets/");
+        c.header("Cache-Control", isAsset ? "private, max-age=31536000, immutable" : "no-cache");
+      },
     }),
   );
 

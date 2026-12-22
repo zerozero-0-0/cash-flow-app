@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Months } from "../src/web/api.ts";
-import { createPalette, idOf, OTHER, positiveTotal, toSlices } from "../src/web/categories.ts";
+import {
+  createPalette,
+  idOf,
+  OTHER,
+  positiveTotal,
+  toFlow,
+  toSlices,
+} from "../src/web/categories.ts";
 import { percent } from "../src/web/format.ts";
 import { netOf, sourceSummary, totalText } from "../src/web/months.ts";
 
@@ -45,6 +52,26 @@ describe("カテゴリの色とまとめ", () => {
     const { categories } = side({ 食費: 10000, 交通費: -9000 });
     expect(percent(10000, positiveTotal(categories))).toBe("100.0%");
     expect(percent(-9000, positiveTotal(categories))).toBe("–");
+  });
+});
+
+describe("お金の流れ", () => {
+  it.each([
+    ["黒字", { 食費: 60 }, { 収入: 100 }],
+    ["赤字", { 食費: 160 }, { 収入: 100 }],
+    ["返金がある", { 食費: 60, 交通費: -50 }, { 収入: 100 }],
+    ["収入がマイナス", { 食費: 60, 交通費: -50 }, { 収入: -30 }],
+    ["支出の合計がマイナス", { 交通費: -50 }, { 収入: 0 }],
+  ])("%sとき、入る側と出る側の合計が同じになる", (_name, expense, income) => {
+    const m = month(side(expense), side(income));
+    const { inflows, outflows } = toFlow(m, createPalette([m]));
+    expect(positiveTotal(inflows)).toBeGreaterThan(0);
+    expect(positiveTotal(inflows)).toBe(positiveTotal(outflows));
+  });
+
+  it("0円だけの月は、何も描かない", () => {
+    const m = month(side({ 食費: 0 }), side({ 収入: 0 }));
+    expect(toFlow(m, createPalette([m]))).toEqual({ inflows: [], outflows: [] });
   });
 });
 

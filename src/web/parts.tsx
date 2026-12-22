@@ -77,8 +77,8 @@ export function TransactionTable({ rows }: { rows: Transactions }) {
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
-            <td className="wide muted">{longDate(row.date)}</td>
-            <td>
+            <td className="wide muted date">{longDate(row.date)}</td>
+            <td className="description">
               {row.description || "（摘要なし）"}
               {row.labels.length > 0 && (
                 <div>

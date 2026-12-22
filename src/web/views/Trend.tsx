@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Months } from "../api.ts";
-import { createPalette, hasNegative, labelOf, toSlices } from "../categories.ts";
+import { createPalette, hasNegative, labelOf, toFlow, toSlices } from "../categories.ts";
 import { netOf, netText, sourceSummary, totalText } from "../months.ts";
 import { axes, Chart, type Color, tooltip } from "../Chart.tsx";
 import { compactYen, monthName, monthTick, yen } from "../format.ts";
@@ -162,26 +162,10 @@ function Flow({ data, month }: { data: Months; month: string }) {
   const palette = useMemo(() => createPalette(data.months), [data]);
   const current = data.months.find((m) => m.month === month)!;
   const net = netOf(current);
+  const { inflows, outflows } = useMemo(() => toFlow(current, palette), [current, palette]);
 
   const option = useCallback(
     (c: Color) => {
-      const { income, expense } = current;
-      const node = (id: string, amount: number, color = "--text-muted") => ({ id, amount, color });
-      const slices = toSlices(expense.categories, palette);
-      const refund = slices.reduce((sum, s) => sum + s.amount, 0) - expense.total;
-      const surplus = income.total - expense.total;
-      const isDrawn = ({ amount }: { amount: number }) => amount > 0;
-      // 入る側と出る側の合計が同じになるよう、マイナスは反対側に置く
-      const inflows = [
-        node("in:収入", income.total),
-        node("in:マイナスの支出（返金など）", refund),
-        node("in:貯蓄などから", -surplus, "--series-other"),
-      ].filter(isDrawn);
-      const outflows = [
-        ...slices,
-        node("out:マイナスの収入", -income.total),
-        node("out:手元に残った分", surplus),
-      ].filter(isDrawn);
       return {
         tooltip: {
           ...tooltip(c),
@@ -220,14 +204,14 @@ function Flow({ data, month }: { data: Months; month: string }) {
         ],
       };
     },
-    [current, palette],
+    [inflows, outflows],
   );
 
   const note = [month === data.provisionalMonth && "未確定", sourceSummary(current)]
     .filter(Boolean)
     .join("、");
   const { income, expense } = current;
-  const isEmpty = income.categories.length === 0 && expense.categories.length === 0;
+  const isEmpty = inflows.length === 0;
   return (
     <>
       <p>
