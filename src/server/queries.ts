@@ -8,8 +8,8 @@ const STALE_AFTER_DAYS = 8;
 const DAY_MS = 86_400_000;
 
 type Type = "expense" | "income";
-/** 金額の出どころ。意味は v_monthly_categories を参照 */
-export type Source = "detail" | "summary" | "partial";
+/** 金額の出どころ。意味は v_monthly_categories を参照。missing はデータのない月 */
+export type Source = "detail" | "summary" | "partial" | "missing";
 
 async function select<Row extends Record<string, unknown>>(db: Db, query: SQL): Promise<Row[]> {
   return (await db.execute(query)).rows as Row[];
@@ -39,24 +39,32 @@ export async function getStatus(db: Db, now: Date) {
       order by exported_at desc limit 1
     `,
   );
+  // 承認できるのは採用済みより新しい保留だけ。人が破棄したもの（理由がholdsにある拒否）は知らせない
   const problems = await select<{ id: number; status: "held" | "rejected"; reasons: string[] }>(
     db,
     sql`
-      select id::float8 as id, status,
-        case status when 'held' then result -> 'holds' else result -> 'errors' end as reasons
-      from ingestions
-      where status <> 'accepted'
-        and id > coalesce((
-          select id from ingestions where status = 'accepted' order by exported_at desc limit 1
-        ), 0)
-      order by ingestions.id desc limit 5
+      with latest as (
+        select id, exported_at from ingestions
+        where status = 'accepted' order by exported_at desc limit 1
+      )
+      select i.id::float8 as id, i.status,
+        case i.status when 'held' then i.result -> 'holds' else i.result -> 'errors' end as reasons
+      from ingestions i left join latest on true
+      where latest.id is null and i.status = 'held'
+        or i.status = 'held' and i.exported_at > latest.exported_at
+        or i.status = 'rejected' and i.id > coalesce(latest.id, 0)
+          and jsonb_array_length(i.result -> 'errors') > 0
+      order by i.id desc limit 5
     `,
   );
   const [review] = await select<{ n: number }>(
     db,
     sql`
-      select count(distinct transaction_id)::int as n
-      from bridge_transaction_labels where status = 'needs_review'
+      select count(*)::int as n from v_transactions t
+      where exists (
+        select 1 from bridge_transaction_labels b
+        where b.transaction_id = t.id and b.status = 'needs_review'
+      )
     `,
   );
   const receivedAt = latest?.received_at ?? null;
@@ -70,6 +78,29 @@ export async function getStatus(db: Db, now: Date) {
     problems,
     needsReview: review?.n ?? 0,
   };
+}
+
+/** 全日程（最終受信日を含む月は、その日まで）の明細を受信した月 */
+async function readCoveredMonths(db: Db, months: string[]): Promise<Set<string>> {
+  if (months.length === 0) return new Set();
+  const rows = await select<{ month: string }>(
+    db,
+    sql`
+      with covered as (
+        select range_agg(daterange(range_from, range_to, '[]')) as days, max(range_to) as last_day
+        from ingestions where status = 'accepted'
+      ),
+      months as (
+        select m::date as first_day, (m + interval '1 month - 1 day')::date as last_day
+        from generate_series(${`${months[0]}-01`}::timestamp, ${`${months.at(-1)}-01`}::timestamp, '1 month') m
+      )
+      select to_char(m.first_day, 'YYYY-MM') as month
+      from months m cross join covered c
+      where m.first_day <= c.last_day
+        and c.days @> daterange(m.first_day, least(m.last_day, c.last_day), '[]')
+    `,
+  );
+  return new Set(rows.map((row) => row.month));
 }
 
 export async function getMonths(db: Db) {
@@ -87,22 +118,26 @@ export async function getMonths(db: Db) {
     `,
   );
   const byMonth = Map.groupBy(rows, (row) => row.month);
+  const lastDay = await readLastDay(db);
   const first = rows[0]?.month;
-  const last = rows.at(-1)?.month;
-  // 明細が1件もない月も、0円の月として並べる
-  const months = (first && last ? monthsBetween(first, last) : []).map((month) => {
+  // 当月の明細がまだなくても、当月まで並べる
+  const last = [rows.at(-1)?.month, lastDay && monthOf(lastDay)].filter(Boolean).toSorted().at(-1);
+  const range = first && last ? monthsBetween(first, last) : [];
+  const covered = await readCoveredMonths(db, range);
+  const months = range.map((month) => {
     const inMonth = byMonth.get(month) ?? [];
     const side = (type: Type) => {
       const categories = inMonth.filter((row) => row.type === type);
       return {
         total: categories.reduce((sum, row) => sum + row.amount, 0),
-        source: categories[0]?.source ?? null,
+        // 受信済みで本当に0円の月と、データのない月を区別する
+        source: categories[0]?.source ?? (covered.has(month) ? "detail" : "missing"),
         categories: categories.map(({ category, amount }) => ({ category, amount })),
       };
     };
     return { month, expense: side("expense"), income: side("income") };
   });
-  return { months, provisionalMonth: provisionalMonth(await readLastDay(db)) };
+  return { months, provisionalMonth: provisionalMonth(lastDay) };
 }
 
 export type TransactionRow = {
@@ -143,44 +178,33 @@ export const getExpenses = (db: Db, month: string) =>
   listTransactions(db, sql`t.type = 'expense' and t.month = ${month}`);
 
 export async function getIncome(db: Db) {
-  const months = await select<{
-    month: string;
-    source: Source;
-    total: number;
-    /** 月次集計で代用した月では内訳がわからず、nullになる */
-    salary: number | null;
-    other: number | null;
-  }>(
+  const kinds = await select<{ month: string; salary: number; other: number }>(
     db,
     sql`
-      with totals as (
-        select month, source, sum(amount) as total
-        from v_monthly_categories where type = 'income' group by month, source
-      ),
-      kinds as (
-        select month,
-          coalesce(sum(amount) filter (where income_kind = 'salary'), 0) as salary,
-          coalesce(sum(amount) filter (where income_kind = 'other'), 0) as other
-        from v_transactions where type = 'income' group by month
-      )
-      select t.month, t.source, t.total::float8 as total,
-        case when t.source <> 'summary' then k.salary::float8 end as salary,
-        case when t.source <> 'summary' then k.other::float8 end as other
-      from totals t left join kinds k on k.month = t.month
-      order by t.month
+      select month,
+        coalesce(sum(amount) filter (where income_kind = 'salary'), 0)::float8 as salary,
+        coalesce(sum(amount) filter (where income_kind = 'other'), 0)::float8 as other
+      from v_transactions where type = 'income' group by month
     `,
   );
-  return { months, transactions: await listTransactions(db, sql`t.type = 'income'`) };
+  const byMonth = new Map(kinds.map((row) => [row.month, row]));
+  const { months, provisionalMonth: provisional } = await getMonths(db);
+  return {
+    months: months.map(({ month, income: { total, source } }) => {
+      // 月次集計で代用した月では内訳がわからない
+      const isKnown = source === "detail" || source === "partial";
+      return {
+        month,
+        source,
+        total,
+        salary: isKnown ? (byMonth.get(month)?.salary ?? 0) : null,
+        other: isKnown ? (byMonth.get(month)?.other ?? 0) : null,
+      };
+    }),
+    provisionalMonth: provisional,
+    transactions: await listTransactions(db, sql`t.type = 'income'`),
+  };
 }
-
-/** 指定したラベルか、その子孫が付いた明細。JOINと違い、複数付いていても1回だけ数える */
-const hasLabel = (labelId: SQL) => sql`
-  exists (
-    select 1 from bridge_transaction_labels b
-    join v_label_tree tree on tree.descendant_id = b.label_id
-    where b.transaction_id = t.id and tree.ancestor_id = ${labelId}
-  )
-`;
 
 export const getLabels = (db: Db) =>
   select<{
@@ -195,7 +219,13 @@ export const getLabels = (db: Db) =>
     to: string | null;
   }>(
     db,
+    // ラベル×明細の全組をEXISTSで調べると数年分で1分を超えるため、先に重複のない組を作る
     sql`
+      with pairs as (
+        select distinct tree.ancestor_id, b.transaction_id
+        from v_label_tree tree
+        join bridge_transaction_labels b on b.label_id = tree.descendant_id
+      )
       select l.id::float8 as id, l.name, l.parent_id::float8 as "parentId",
         l.is_defined as "isDefined",
         coalesce(sum(t.amount) filter (where t.type = 'expense'), 0)::float8 as expense,
@@ -204,14 +234,25 @@ export const getLabels = (db: Db) =>
         to_char(min(t.date), 'YYYY-MM-DD') as "from",
         to_char(max(t.date), 'YYYY-MM-DD') as "to"
       from dim_labels l
-      left join v_transactions t on ${hasLabel(sql`l.id`)}
+      left join pairs on pairs.ancestor_id = l.id
+      left join v_transactions t on t.id = pairs.transaction_id
       group by l.id
       order by max(t.date) desc nulls last, l.name
     `,
   );
 
+/** 指定したラベルか、その子孫が付いた明細 */
 export const getLabelTransactions = (db: Db, id: number) =>
-  listTransactions(db, hasLabel(sql`${id}`));
+  listTransactions(
+    db,
+    sql`
+      exists (
+        select 1 from bridge_transaction_labels b
+        join v_label_tree tree on tree.descendant_id = b.label_id
+        where b.transaction_id = t.id and tree.ancestor_id = ${id}
+      )
+    `,
+  );
 
 export const getAnalyses = (db: Db) =>
   select<{ id: number; from: string; to: string; createdAt: string; markdown: string }>(

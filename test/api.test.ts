@@ -1,6 +1,7 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
-import { ingest } from "../src/server/ingest/ingest.ts";
+import { dismiss, ingest } from "../src/server/ingest/ingest.ts";
 import { getStatus } from "../src/server/queries.ts";
 import type { Payload } from "../src/shared/payload.ts";
 import { openTestDb } from "./helpers/db.ts";
@@ -44,13 +45,37 @@ const points = tx({
 
 it("受信が1件もなくても、空の結果を返す", async () => {
   expect((await get("/months")).body).toEqual({ months: [], provisionalMonth: null });
-  expect((await get("/income")).body).toEqual({ months: [], transactions: [] });
+  expect((await get("/income")).body).toEqual({
+    months: [],
+    provisionalMonth: null,
+    transactions: [],
+  });
   expect((await get("/labels")).body).toEqual([]);
   expect((await get("/analyses")).body).toEqual([]);
   expect((await get("/status")).body).toMatchObject({ receivedAt: null, isStale: false });
 });
 
 describe("/months", () => {
+  it("データのない月と、受信済みで0円の月を区別する", async () => {
+    await send({
+      range: { from: "2026-11-01", to: "2026-12-20" },
+      transactions: [],
+      monthly_summary: [{ month: "2026-09", type: "expense", category: "食費", amount: 1 }],
+    });
+    const { body } = await get("/months");
+    expect(
+      body.months.map((m: { month: string; expense: { source: string } }) => [
+        m.month,
+        m.expense.source,
+      ]),
+    ).toEqual([
+      ["2026-09", "summary"],
+      ["2026-10", "missing"],
+      ["2026-11", "detail"],
+      ["2026-12", "detail"],
+    ]);
+  });
+
   it("明細のない月を0円で埋め、最終受信日を含む月を未確定にする", async () => {
     await send({
       range,
@@ -67,12 +92,12 @@ describe("/months", () => {
           source: "summary",
           categories: [{ category: "食費", amount: 9000 }],
         },
-        income: { total: 0, source: null, categories: [] },
+        income: { total: 0, source: "missing", categories: [] },
       },
       {
         month: "2026-11",
-        expense: { total: 0, source: null, categories: [] },
-        income: { total: 0, source: null, categories: [] },
+        expense: { total: 0, source: "detail", categories: [] },
+        income: { total: 0, source: "detail", categories: [] },
       },
       {
         month: "2026-12",
@@ -81,7 +106,7 @@ describe("/months", () => {
           source: "detail",
           categories: [{ category: "食費", amount: 1000 }],
         },
-        income: { total: 0, source: null, categories: [] },
+        income: { total: 0, source: "detail", categories: [] },
       },
     ]);
   });
@@ -112,6 +137,7 @@ it("/income は給与とそれ以外を分け、月次集計の月は内訳をnu
   expect(body.months).toEqual([
     { month: "2026-10", source: "summary", total: 280000, salary: null, other: null },
     { month: "2026-11", source: "detail", total: 300050, salary: 300000, other: 50 },
+    { month: "2026-12", source: "detail", total: 0, salary: 0, other: 0 },
   ]);
   expect(body.transactions).toHaveLength(2);
 });
@@ -168,7 +194,52 @@ describe("/labels", () => {
   });
 });
 
+it("/labels は数年分のデータでも数秒以内に返す", async () => {
+  await send({});
+  await ctx.db.execute(sql`
+    insert into fact_transactions
+      (ingestion_id, content_hash, seq, date, account_id, category_id, description, amount, type)
+    select ingestion_id, 'bulk' || n, 1, date, account_id, category_id, '架空', 1, 'expense'
+    from fact_transactions, generate_series(1, 20000) n
+  `);
+  await ctx.db.execute(sql`
+    insert into dim_labels (name, is_defined, parent_id)
+    select 'ラベル' || n, true, null from generate_series(1, 20) n
+  `);
+  await ctx.db.execute(sql`
+    insert into dim_labels (name, is_defined, parent_id)
+    select '子' || n, true, (select min(id) from dim_labels) + n % 20 from generate_series(1, 280) n
+  `);
+  await ctx.db.execute(sql`
+    insert into bridge_transaction_labels
+    select id, (select min(id) from dim_labels) + 20 + id % 280, 'auto'
+    from fact_transactions where id % 2 = 0
+  `);
+  const startedAt = performance.now();
+  const { body } = await get("/labels");
+  expect(performance.now() - startedAt).toBeLessThan(3000);
+  expect(body).toHaveLength(300);
+}, 20_000);
+
 describe("/status", () => {
+  it("破棄した保留は知らせず、除外した明細は要確認に数えない", async () => {
+    const t = tx();
+    await send({
+      export_id: "ok",
+      transactions: [t],
+      label_definitions: [{ name: "旅行", parent: null }],
+      labels: [label(t, { 旅行: "needs_review" }, { excluded: true })],
+    });
+    const held = await send({
+      export_id: "held",
+      exported_at: "2026-12-21T21:00:00+09:00",
+      transactions: [t, tx({ amount: -1 })],
+    });
+    expect((await get("/status")).body.problems).toHaveLength(1);
+    await dismiss(ctx.db, held.ingestion_id);
+    expect((await get("/status")).body).toMatchObject({ problems: [], needsReview: 0 });
+  });
+
   it("最後に取り込めた受信より後の、保留と拒否だけを伝える", async () => {
     await send({ export_id: "old", transactions: [tx({ amount: -1 })] });
     await send({ export_id: "ok", exported_at: "2026-12-21T21:00:00+09:00" });
