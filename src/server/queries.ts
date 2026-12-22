@@ -175,7 +175,13 @@ const listTransactions = (db: Db, where: SQL) =>
 
 /** 1か月分の支出の明細 */
 export const getExpenses = (db: Db, month: string) =>
-  listTransactions(db, sql`t.type = 'expense' and t.month = ${month}`);
+  listTransactions(
+    db,
+    sql`
+      t.type = 'expense'
+      and t.date between ${`${month}-01`}::date and ${lastDayOf(month)}::date
+    `,
+  );
 
 export async function getIncome(db: Db) {
   const kinds = await select<{ month: string; salary: number; other: number }>(
