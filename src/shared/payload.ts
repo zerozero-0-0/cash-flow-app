@@ -5,7 +5,7 @@ const MAX_RANGE_MONTHS = 24;
 const MAX_TRANSACTIONS = 20_000;
 
 /** 全角・半角や空白の揺れを吸収する */
-const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim();
+export const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim();
 
 /** NUL文字と片割れのサロゲートはPostgreSQLに保存できない */
 const string = (max: number) =>
