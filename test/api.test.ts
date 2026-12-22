@@ -56,6 +56,56 @@ it("受信が1件もなくても、空の結果を返す", async () => {
 });
 
 describe("/months", () => {
+  const sourcesOf = async (month: string) => {
+    const { body } = await get("/months");
+    const found = body.months.find((m: { month: string }) => m.month === month);
+    return [found.expense.source, found.income.source];
+  };
+  const first = tx({ date: "2026-09-01" });
+  const sendEach = async (ranges: Payload["range"][], overrides: Partial<Payload>[] = []) => {
+    for (const [i, each] of ranges.entries()) {
+      const day = String(21 + i);
+      await send({
+        export_id: `r${i}`,
+        exported_at: `2026-12-${day}T21:00:00+09:00`,
+        range: each,
+        transactions: [],
+        ...overrides[i],
+      });
+    }
+  };
+  const start = { from: "2026-09-01", to: "2026-09-30" };
+
+  it("複数の受信に分かれていても、全日程が揃えば受信済みとする", async () => {
+    await sendEach(
+      [start, { from: "2026-10-01", to: "2026-10-15" }, { from: "2026-10-16", to: "2026-11-10" }],
+      [{ transactions: [first] }],
+    );
+    expect(await sourcesOf("2026-10")).toEqual(["detail", "detail"]);
+  });
+
+  it("1日でも抜けた月は、一部だけの受信とする", async () => {
+    await sendEach(
+      [start, { from: "2026-10-01", to: "2026-10-10" }, { from: "2026-10-12", to: "2026-11-10" }],
+      [{ transactions: [first] }],
+    );
+    expect(await sourcesOf("2026-10")).toEqual(["partial", "partial"]);
+  });
+
+  it("保留した受信の期間は、受信済みに含めない", async () => {
+    await sendEach(
+      [start, { from: "2026-10-01", to: "2026-10-31" }, { from: "2026-11-01", to: "2026-11-10" }],
+      [{ transactions: [first] }, { transactions: [tx({ date: "2026-10-05", amount: -1 })] }],
+    );
+    expect(await sourcesOf("2026-10")).toEqual(["missing", "missing"]);
+  });
+
+  it("最終受信日より後の月次集計の月も並べる", async () => {
+    const summary = { month: "2026-12", type: "expense" as const, category: "食費", amount: 1 };
+    await sendEach([start], [{ transactions: [first], monthly_summary: [summary] }]);
+    expect(await sourcesOf("2026-12")).toEqual(["summary", "missing"]);
+  });
+
   it("データのない月と、受信済みで0円の月を区別する", async () => {
     await send({
       range: { from: "2026-11-01", to: "2026-12-20" },
@@ -92,7 +142,7 @@ describe("/months", () => {
           source: "summary",
           categories: [{ category: "食費", amount: 9000 }],
         },
-        income: { total: 0, source: "missing", categories: [] },
+        income: { total: 0, source: "partial", categories: [] },
       },
       {
         month: "2026-11",
@@ -222,6 +272,33 @@ it("/labels は数年分のデータでも数秒以内に返す", async () => {
 }, 20_000);
 
 describe("/status", () => {
+  const minus = [tx({ amount: -1 })];
+  const problems = async () =>
+    (await get("/status")).body.problems.map((p: { id: number; status: string }) => [
+      p.id,
+      p.status,
+    ]);
+
+  it("取り込めた受信が1件もなくても、保留を伝える", async () => {
+    await send({ transactions: minus });
+    expect(await problems()).toEqual([[1, "held"]]);
+  });
+
+  it("保留は届いた順でなく書き出した順で、採用より新しいものだけを伝える", async () => {
+    const at = (day: number) => `2026-12-${day}T21:00:00+09:00`;
+    await send({ export_id: "newer", exported_at: at(22), transactions: minus });
+    await send({ export_id: "same", exported_at: at(21), transactions: minus });
+    await ingest(ctx.db, "{");
+    await send({ export_id: "ok", exported_at: at(21) });
+    expect(await problems()).toEqual([[1, "held"]]);
+  });
+
+  it("拒否が続いても、保留が埋もれない", async () => {
+    await send({ transactions: minus });
+    for (let i = 0; i < 6; i += 1) await ingest(ctx.db, "{");
+    expect((await problems())[0]).toEqual([1, "held"]);
+  });
+
   it("破棄した保留は知らせず、除外した明細は要確認に数えない", async () => {
     const t = tx();
     await send({
@@ -252,8 +329,8 @@ describe("/status", () => {
     });
     await ingest(ctx.db, "{");
     expect((await get("/status")).body.problems).toEqual([
-      { id: 4, status: "rejected", reasons: ["JSONとして読めません"] },
       { id: 3, status: "held", reasons: ["負の金額の明細が新しく1件あります"] },
+      { id: 4, status: "rejected", reasons: ["JSONとして読めません"] },
     ]);
   });
 

@@ -52,9 +52,10 @@ export async function getStatus(db: Db, now: Date) {
       from ingestions i left join latest on true
       where latest.id is null and i.status = 'held'
         or i.status = 'held' and i.exported_at > latest.exported_at
-        or i.status = 'rejected' and i.id > coalesce(latest.id, 0)
+        or i.status = 'rejected' and i.id > coalesce((select max(id) from ingestions where status = 'accepted'), 0)
           and jsonb_array_length(i.result -> 'errors') > 0
-      order by i.id desc limit 5
+      -- 保留は人の操作が必要なため、拒否が続いても埋もれないようにする
+      order by i.status = 'held' desc, i.id desc limit 5
     `,
   );
   const [review] = await select<{ n: number }>(
@@ -80,10 +81,10 @@ export async function getStatus(db: Db, now: Date) {
   };
 }
 
-/** 全日程（最終受信日を含む月は、その日まで）の明細を受信した月 */
-async function readCoveredMonths(db: Db, months: string[]): Promise<Set<string>> {
-  if (months.length === 0) return new Set();
-  const rows = await select<{ month: string }>(
+/** 明細を受信した月。全日程（最終受信日を含む月は、その日まで）が揃えばdetail、一部ならpartial */
+async function readReceivedMonths(db: Db, months: string[]) {
+  if (months.length === 0) return new Map<string, Source>();
+  const rows = await select<{ month: string; source: "detail" | "partial" }>(
     db,
     sql`
       with covered as (
@@ -94,13 +95,16 @@ async function readCoveredMonths(db: Db, months: string[]): Promise<Set<string>>
         select m::date as first_day, (m + interval '1 month - 1 day')::date as last_day
         from generate_series(${`${months[0]}-01`}::timestamp, ${`${months.at(-1)}-01`}::timestamp, '1 month') m
       )
-      select to_char(m.first_day, 'YYYY-MM') as month
+      select to_char(m.first_day, 'YYYY-MM') as month,
+        case
+          when c.days @> daterange(m.first_day, least(m.last_day, c.last_day), '[]') then 'detail'
+          else 'partial'
+        end as source
       from months m cross join covered c
-      where m.first_day <= c.last_day
-        and c.days @> daterange(m.first_day, least(m.last_day, c.last_day), '[]')
+      where m.first_day <= c.last_day and c.days && daterange(m.first_day, m.last_day, '[]')
     `,
   );
-  return new Set(rows.map((row) => row.month));
+  return new Map<string, Source>(rows.map((row) => [row.month, row.source]));
 }
 
 export async function getMonths(db: Db) {
@@ -123,7 +127,7 @@ export async function getMonths(db: Db) {
   // 当月の明細がまだなくても、当月まで並べる
   const last = [rows.at(-1)?.month, lastDay && monthOf(lastDay)].filter(Boolean).toSorted().at(-1);
   const range = first && last ? monthsBetween(first, last) : [];
-  const covered = await readCoveredMonths(db, range);
+  const received = await readReceivedMonths(db, range);
   const months = range.map((month) => {
     const inMonth = byMonth.get(month) ?? [];
     const side = (type: Type) => {
@@ -131,7 +135,7 @@ export async function getMonths(db: Db) {
       return {
         total: categories.reduce((sum, row) => sum + row.amount, 0),
         // 受信済みで本当に0円の月と、データのない月を区別する
-        source: categories[0]?.source ?? (covered.has(month) ? "detail" : "missing"),
+        source: categories[0]?.source ?? received.get(month) ?? "missing",
         categories: categories.map(({ category, amount }) => ({ category, amount })),
       };
     };
