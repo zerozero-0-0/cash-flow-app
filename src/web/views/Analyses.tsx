@@ -1,5 +1,6 @@
 import Markdown from "react-markdown";
 import { useAnalyses } from "../api.ts";
+import { ErrorBoundary } from "../ErrorBoundary.tsx";
 import { dateTime, longDate } from "../format.ts";
 import { Empty, Loading } from "../parts.tsx";
 
@@ -21,9 +22,12 @@ export function Analyses() {
             対象 {longDate(analysis.from)}〜{longDate(analysis.to)}、作成{" "}
             {dateTime(analysis.createdAt)}
           </p>
-          <Markdown disallowedElements={DISALLOWED} unwrapDisallowed skipHtml>
-            {analysis.markdown}
-          </Markdown>
+          {/* 入れ子が極端に深い文章では、Markdownの描画に失敗する */}
+          <ErrorBoundary fallback={<pre>{analysis.markdown}</pre>}>
+            <Markdown disallowedElements={DISALLOWED} unwrapDisallowed skipHtml>
+              {analysis.markdown}
+            </Markdown>
+          </ErrorBoundary>
         </article>
       ))}
     </>

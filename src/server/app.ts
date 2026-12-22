@@ -75,7 +75,14 @@ export function createApp({ db, auth, keys }: Options) {
   app.use("*", guards.site);
   app.route("/api", createApi(db));
   app.all("/api/*", (c) => c.json({ error: "見つかりません" }, 404));
-  app.use("*", serveStatic({ root: WEB_ROOT }));
+  app.use(
+    "*",
+    serveStatic({
+      root: WEB_ROOT,
+      // 更新後に、古いHTMLが消えたファイルを読みに行かないようにする
+      onFound: (_path, c) => c.header("Cache-Control", "no-cache"),
+    }),
+  );
 
   return app;
 }

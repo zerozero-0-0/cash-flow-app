@@ -1,18 +1,15 @@
-import { hc, type InferResponseType } from "hono/client";
+import type { hc, InferResponseType } from "hono/client";
 import { useEffect, useState } from "react";
 import type { Api } from "../server/api.ts";
 
-const client = hc<Api>("/api");
+type Client = ReturnType<typeof hc<Api>>;
 
-export type Status = InferResponseType<typeof client.status.$get>;
-export type Months = InferResponseType<typeof client.months.$get>;
-export type Income = InferResponseType<typeof client.income.$get>;
-export type Labels = InferResponseType<typeof client.labels.$get>;
-export type Analyses = InferResponseType<typeof client.analyses.$get>;
-export type Transactions = InferResponseType<
-  (typeof client.months)[":month"]["expenses"]["$get"],
-  200
->;
+export type Status = InferResponseType<Client["status"]["$get"]>;
+export type Months = InferResponseType<Client["months"]["$get"]>;
+export type Income = InferResponseType<Client["income"]["$get"]>;
+export type Labels = InferResponseType<Client["labels"]["$get"]>;
+export type Analyses = InferResponseType<Client["analyses"]["$get"]>;
+export type Transactions = InferResponseType<Client["months"][":month"]["expenses"]["$get"], 200>;
 
 async function read<T>(path: string): Promise<T> {
   // Accessのログインが切れるとログイン画面へ転送され、fetchでは読めない

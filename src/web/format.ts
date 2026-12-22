@@ -15,7 +15,7 @@ export const yen = (amount: number) => `${yenFormat.format(amount)}円`;
 export const signedYen = (amount: number) => `${amount > 0 ? "+" : ""}${yen(amount)}`;
 export const compactYen = (amount: number) => compactFormat.format(amount);
 export const percent = (part: number, whole: number) =>
-  whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "–";
+  whole > 0 && part >= 0 ? `${((part / whole) * 100).toFixed(1)}%` : "–";
 export const dateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 export const shortDate = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 export const longDate = (date: string) => `${date.slice(0, 4)}/${shortDate(date)}`;

@@ -205,8 +205,7 @@ nav a[aria-current] {
   cursor: pointer;
 }
 .rows button:hover,
-.rows button[aria-pressed="true"],
-.rows button[aria-expanded="true"] {
+.rows button[aria-pressed="true"] {
   background: var(--selected);
 }
 .swatch {
@@ -234,6 +233,9 @@ td {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
+td {
+  overflow-wrap: anywhere;
+}
 .scroll {
   overflow-x: auto;
 }
@@ -256,6 +258,10 @@ summary {
 }
 .indent {
   padding-left: 24px;
+}
+.report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .report h2,
 .report h3 {

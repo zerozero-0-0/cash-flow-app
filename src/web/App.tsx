@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { type Status, useMonths, useStatus } from "./api.ts";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { dateTime, longDate } from "./format.ts";
 import { Empty, Loading } from "./parts.tsx";
 import { Analyses } from "./views/Analyses.tsx";
@@ -36,7 +37,7 @@ const toTop = () => window.scrollTo(0, 0);
 
 export function App() {
   const { tab, argument } = useRoute();
-  const { data: status } = useStatus();
+  const { data: status, error: statusError } = useStatus();
   return (
     <>
       <header>
@@ -59,17 +60,28 @@ export function App() {
           </a>
         ))}
       </nav>
+      {statusError && (
+        <p className="notice critical" role="alert">
+          <strong>受信状況を確認できません。</strong>
+          表示中の金額が古い可能性があります。
+        </p>
+      )}
       {status && <Notices status={status} />}
       <main>
-        {(tab === "expenses" || tab === "trend") && <Monthly tab={tab} argument={argument} />}
-        {tab === "income" && <Income />}
-        {tab === "events" && (
-          <Events
-            selectedId={argument ? Number(argument) : null}
-            onSelect={(id) => open("events", id)}
-          />
-        )}
-        {tab === "analyses" && <Analyses />}
+        <ErrorBoundary
+          key={tab}
+          fallback={<Loading error="この画面を表示できませんでした。ほかのタブは使えます。" />}
+        >
+          {(tab === "expenses" || tab === "trend") && <Monthly tab={tab} argument={argument} />}
+          {tab === "income" && <Income />}
+          {tab === "events" && (
+            <Events
+              selectedId={argument ? Number(argument) : null}
+              onSelect={(id) => open("events", id)}
+            />
+          )}
+          {tab === "analyses" && <Analyses />}
+        </ErrorBoundary>
       </main>
     </>
   );
@@ -108,8 +120,8 @@ function Notices({ status }: { status: Status }) {
       {status.problems.map(({ id, status: kind, reasons }) => (
         <div key={id} className="notice critical">
           <strong>
-            受信 {id} を{kind === "held" ? "保留しています" : "拒否しました"}
-            。前回のデータを表示中です。
+            受信 {id} を{kind === "held" ? "保留しています" : "拒否しました"}。
+            {status.receivedAt && "前回のデータを表示中です。"}
           </strong>
           <ul>
             {reasons.map((reason) => (

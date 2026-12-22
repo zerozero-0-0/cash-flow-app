@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { type Labels, type Transactions, useLabels, useLabelTransactions } from "../api.ts";
 import { axes, Chart, type Color, tooltip } from "../Chart.tsx";
+import { positiveTotal } from "../categories.ts";
 import { compactYen, longDate, percent, yen } from "../format.ts";
 import { Empty, Loading, TransactionTable } from "../parts.tsx";
 
@@ -73,7 +74,7 @@ function Detail({ label, childLabels, onSelect }: DetailProps) {
       {childLabels.length > 0 && <Children labels={childLabels} onSelect={onSelect} />}
       {transactions ? (
         <>
-          <Categories rows={transactions} total={label.expense} />
+          <Categories rows={transactions} />
           <section className="panel">
             <h2>明細</h2>
             <TransactionTable rows={transactions} />
@@ -145,7 +146,7 @@ function Children({ labels, onSelect }: { labels: Labels; onSelect: (id: number)
   );
 }
 
-function Categories({ rows, total }: { rows: Transactions; total: number }) {
+function Categories({ rows }: { rows: Transactions }) {
   const groups = [
     ...Map.groupBy(
       rows.filter((t) => t.type === "expense"),
@@ -164,7 +165,7 @@ function Categories({ rows, total }: { rows: Transactions; total: number }) {
             <tr key={name}>
               <td>{name}</td>
               <td className="number">{yen(amount)}</td>
-              <td className="number muted">{percent(amount, total)}</td>
+              <td className="number muted">{percent(amount, positiveTotal(groups))}</td>
             </tr>
           ))}
         </tbody>

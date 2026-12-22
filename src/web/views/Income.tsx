@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { type Income as IncomeData, useIncome } from "../api.ts";
 import { axes, Chart, type Color, tooltip } from "../Chart.tsx";
 import { compactYen, monthName, monthTick, yen } from "../format.ts";
+import { sourceLabel, totalText } from "../months.ts";
 import { Empty, Loading, TransactionTable } from "../parts.tsx";
 
 export function Income() {
@@ -26,7 +27,10 @@ function IncomeView({ data }: { data: IncomeData }) {
         stack: "income",
         barMaxWidth: 24,
         itemStyle: { color: c(color), borderColor: c("--surface"), borderWidth: 1 },
-        data: months.map(value),
+        data: months.map((m) => ({
+          value: value(m),
+          itemStyle: { opacity: m.month === provisionalMonth ? 0.5 : 1 },
+        })),
       });
       return {
         grid: { left: 8, right: 8, top: 48, bottom: 8, containLabel: true },
@@ -41,7 +45,15 @@ function IncomeView({ data }: { data: IncomeData }) {
               m.salary === null || m.other === null
                 ? ["内訳はわかりません"]
                 : [`給与 ${yen(m.salary)}`, `それ以外 ${yen(m.other)}`];
-            return [monthName(m.month), `合計 ${yen(m.total)}`, ...kinds].join("\n");
+            if (m.source === "missing") return `${monthName(m.month)}\nデータなし`;
+            const note = [m.month === provisionalMonth && "未確定", sourceLabel(m.source)]
+              .filter(Boolean)
+              .join("、");
+            return [
+              monthName(m.month) + (note && `（${note}）`),
+              `合計 ${yen(m.total)}`,
+              ...kinds,
+            ].join("\n");
           },
         },
         xAxis: { ...xAxis, type: "category", data: months.map((m) => monthTick(m.month)) },
@@ -57,7 +69,7 @@ function IncomeView({ data }: { data: IncomeData }) {
         ],
       };
     },
-    [months],
+    [months, provisionalMonth],
   );
 
   return (
@@ -90,9 +102,9 @@ function IncomeView({ data }: { data: IncomeData }) {
                     <td>
                       {monthName(m.month)}
                       {m.month === provisionalMonth && "（未確定）"}
-                      {m.source === "missing" && "（データなし）"}
+                      {m.source !== "detail" && `（${sourceLabel(m.source)}）`}
                     </td>
-                    <td className="number">{yen(m.total)}</td>
+                    <td className="number">{totalText(m)}</td>
                     <td className="number">{m.salary === null ? "–" : yen(m.salary)}</td>
                     <td className="number">{m.other === null ? "–" : yen(m.other)}</td>
                   </tr>

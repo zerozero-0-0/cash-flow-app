@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Transactions } from "./api.ts";
-import { longDate, monthName, yen } from "./format.ts";
+import { longDate, monthName, signedYen, yen } from "./format.ts";
 
 export function Loading({ error }: { error: string | null }) {
   return error ? (
@@ -95,8 +95,7 @@ export function TransactionTable({ rows }: { rows: Transactions }) {
               )}
             </td>
             <td className="number">
-              {row.type === "income" && "+"}
-              {yen(row.amount)}
+              {row.type === "income" ? signedYen(row.amount) : yen(row.amount)}
             </td>
             <td className="wide muted">
               {row.category} / {row.subcategory}

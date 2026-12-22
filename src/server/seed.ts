@@ -237,7 +237,12 @@ function build(now: Date): Payload {
 if (process.env.AUTH_MODE !== "none") {
   throw new Error("架空データは、AUTH_MODE=none の開発環境にだけ投入できます");
 }
-const { db, close } = connect(requireEnv("DATABASE_URL"));
+const databaseUrl = requireEnv("DATABASE_URL");
+// 受信した原本は消せないため、空の本番DBに誤って入れると取り返しがつかない
+if (!["127.0.0.1", "localhost"].includes(new URL(databaseUrl).hostname)) {
+  throw new Error("架空データは、このマシンの開発用DBにだけ投入できます");
+}
+const { db, close } = connect(databaseUrl);
 try {
   const [row] = await db.select({ n: count() }).from(ingestions);
   if (row!.n > 0) throw new Error("受信データがすでにあるため、架空データを投入しません");
