@@ -95,34 +95,57 @@ function groupByDate<T extends { date: string }>(rows: T[]) {
 }
 
 /**
- * 日付や摘要が変わった明細を、日数の近い組から決めていく。
+ * 日付の近い組から、相手を決めていく。
  * どちらから見ても相手が1件に決まるものだけを組にし、迷うものは諦める。
  */
-function matchMoved(entries: LedgerEntry[], transactions: StoredTransaction[]) {
-  const matches = new Map<LedgerEntry, StoredTransaction>();
-  const openTransactions = groupByDate(transactions);
+function matchByDate<E extends { date: string }, T extends { date: string }>(
+  entries: E[],
+  targets: T[],
+) {
+  const matches = new Map<E, T>();
+  const openTargets = groupByDate(targets);
   const openEntries = groupByDate(entries);
   let remaining = entries;
   for (let days = 0; days <= MAX_DAYS_APART && remaining.length > 0; days += 1) {
-    const closedEntries = new Set<LedgerEntry>();
-    const closedTransactions = new Set<StoredTransaction>();
+    const closedEntries = new Set<E>();
+    const closedTargets = new Set<T>();
     // 同じ日付の行は候補も同じなので、日付ごとに1回だけ調べる
     for (const [date, rows] of Map.groupBy(remaining, (e) => e.date)) {
-      const candidates = openTransactions.at(date, days);
+      const candidates = openTargets.at(date, days);
       const [candidate] = candidates;
       if (!candidate) continue;
       for (const row of rows) closedEntries.add(row);
-      for (const row of candidates) closedTransactions.add(row);
+      for (const row of candidates) closedTargets.add(row);
       const rivals = openEntries.at(candidate.date, days);
       if (rows.length === 1 && candidates.length === 1 && rivals.length === 1) {
         matches.set(rows[0]!, candidate);
       }
     }
     for (const row of closedEntries) openEntries.remove(row);
-    for (const row of closedTransactions) openTransactions.remove(row);
+    for (const row of closedTargets) openTargets.remove(row);
     remaining = remaining.filter((e) => !closedEntries.has(e));
   }
   return matches;
+}
+
+/**
+ * 台帳の行が新しい日付や摘要に書き換えられたものを探す。
+ * 今回初めて現れた行に、確定した内容がすべて移っているときだけ認める
+ */
+function findRekeyed(lost: LedgerEntry[], added: LedgerEntry[]) {
+  const addedByLooseKey = Map.groupBy(added, (e) => e.looseKey);
+  const rekeyed = new Map<LedgerEntry, LedgerEntry>();
+  for (const [looseKey, entries] of Map.groupBy(lost, (e) => e.looseKey)) {
+    for (const [from, to] of matchByDate(entries, addedByLooseKey.get(looseKey) ?? [])) {
+      const confirmed = new Set(
+        to.labels.filter((l) => l.status === "confirmed").map((l) => l.name),
+      );
+      const isComplete =
+        from.labels.every((l) => confirmed.has(l.name)) && (!from.excluded || to.excluded);
+      if (isComplete) rekeyed.set(from, to);
+    }
+  }
+  return rekeyed;
 }
 
 export function planLabels(
@@ -142,68 +165,66 @@ export function planLabels(
     .map(retain)
     .filter((e) => e !== null);
 
-  /** 近い明細への新しい指定に、同じ内容が引き継がれているか */
-  const matchedByLooseKey = Map.groupBy(
-    incoming.filter((e) => byKey.has(e.key)),
-    (e) => e.looseKey,
+  const rekeyed = findRekeyed(
+    retained.filter((e) => !byKey.has(e.key)),
+    current.filter((e) => byKey.has(e.key) && !previousByKey.has(e.key)),
   );
-  const isSuperseded = (entry: LedgerEntry) =>
-    (matchedByLooseKey.get(entry.looseKey) ?? []).some((other) => {
-      const days = Math.abs(Date.parse(other.date) - Date.parse(entry.date)) / DAY_MS;
-      const names = new Set(other.extra_labels.map((l) => l.name));
-      return (
-        days <= MAX_DAYS_APART &&
-        entry.labels.every((l) => names.has(l.name)) &&
-        (!entry.excluded || other.excluded)
-      );
-    });
+  for (const [from, to] of rekeyed) {
+    warnings.push(`確定済みの指定を引き継ぎました（${describe(from)} → ${describe(to)}）`);
+  }
 
   const assignments: LabelPlan["assignments"] = [];
   const excludedIds: number[] = [];
   const ledger: LedgerEntry[] = [];
   const moved: LedgerEntry[] = [];
-  for (const [entries, isRetained] of [
-    [current, false],
-    [retained, true],
-  ] as const) {
-    for (const entry of entries) {
-      if (entry.labels.length === 0 && !entry.excluded) continue;
-      const transaction = byKey.get(entry.key);
-      if (!transaction && isSuperseded(entry)) {
-        if (!isRetained) ledger.push(entry);
-        continue;
-      }
-      ledger.push(entry);
-      if (isRetained) {
-        warnings.push(`確定済みの指定が台帳から消えたため、残しました（${describe(entry)}）`);
-      }
-      if (!transaction) {
-        moved.push(entry);
-        continue;
-      }
-      if (entry.excluded) excludedIds.push(transaction.id);
-      for (const label of entry.labels) {
-        assignments.push({ transactionId: transaction.id, ...label });
-      }
+  for (const entry of [...current, ...retained.filter((e) => !rekeyed.has(e))]) {
+    if (entry.labels.length === 0 && !entry.excluded) continue;
+    ledger.push(entry);
+    if (!incomingByKey.has(entry.key)) {
+      warnings.push(`確定済みの指定が台帳から消えたため、残しました（${describe(entry)}）`);
+    }
+    const transaction = byKey.get(entry.key);
+    if (!transaction) {
+      moved.push(entry);
+      continue;
+    }
+    if (entry.excluded) excludedIds.push(transaction.id);
+    for (const label of entry.labels) {
+      assignments.push({ transactionId: transaction.id, ...label });
     }
   }
 
-  const matchedKeys = new Set(ledger.map((e) => e.key));
+  const ledgerKeys = new Set(ledger.map((e) => e.key));
   const free = Map.groupBy(
-    transactions.filter((t) => !matchedKeys.has(t.key) && !incomingByKey.has(t.key)),
+    transactions.filter((t) => !ledgerKeys.has(t.key) && !incomingByKey.has(t.key)),
     (t) => t.looseKey,
   );
+  const removals = Map.groupBy(
+    incoming.flatMap(({ looseKey, date, extra_labels }) =>
+      extra_labels
+        .filter((l) => l.status === "removed")
+        .map(({ name }) => ({ key: JSON.stringify([looseKey, name]), date })),
+    ),
+    (removal) => removal.key,
+  );
+  /** 利用者が近くの明細から外したラベルを、別の明細に付け直さない */
+  const isRemovedNearby = (entry: LedgerEntry, name: string) =>
+    (removals.get(JSON.stringify([entry.looseKey, name])) ?? []).some(
+      ({ date }) => Math.abs(Date.parse(date) - Date.parse(entry.date)) <= MAX_DAYS_APART * DAY_MS,
+    );
+
   let unmatched = 0;
   for (const [looseKey, entries] of Map.groupBy(moved, (e) => e.looseKey)) {
-    const matches = matchMoved(entries, free.get(looseKey) ?? []);
+    const matches = matchByDate(entries, free.get(looseKey) ?? []);
     for (const entry of entries) {
       const match = matches.get(entry);
-      if (!match) {
+      const names = entry.labels.map((l) => l.name).filter((name) => !isRemovedNearby(entry, name));
+      if (!match || (names.length === 0 && !entry.excluded)) {
         unmatched += 1;
         warnings.push(`台帳の明細が見つかりません（${describe(entry)}）`);
         continue;
       }
-      for (const { name } of entry.labels) {
+      for (const name of names) {
         assignments.push({ transactionId: match.id, name, status: "needs_review" });
       }
       // 推測で金額を集計から外すと気づきにくいため、除外は引き継がない
@@ -214,8 +235,7 @@ export function planLabels(
     }
   }
 
-  const names = new Set(assignments.map((a) => a.name));
-  for (const name of names) {
+  for (const name of new Set(assignments.map((a) => a.name))) {
     if (!defined.has(name)) warnings.push(`ラベル「${name}」が label_definitions にありません`);
   }
   return { ledger, assignments, excludedIds, unmatched, warnings };

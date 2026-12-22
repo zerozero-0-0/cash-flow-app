@@ -50,15 +50,21 @@ async function findErrors(tx: Tx, payload: Payload, now: Date): Promise<string[]
 
 async function findHolds(tx: Tx, payload: Payload): Promise<string[]> {
   const holds: string[] = [];
-  // 承認済みの明細は翌週以降も届くため、新しいものだけを数える
-  const negatives = payload.transactions.filter((t) => t.amount < 0).map(contentHash);
-  if (negatives.length > 0) {
-    const known = await tx
-      .selectDistinct({ hash: factTransactions.contentHash })
+  // 承認済みの明細は翌週以降も届くため、増えた分だけを数える
+  const negatives = Map.groupBy(
+    payload.transactions.filter((t) => t.amount < 0),
+    contentHash,
+  );
+  if (negatives.size > 0) {
+    const stored = await tx
+      .select({ hash: factTransactions.contentHash, n: count() })
       .from(factTransactions)
-      .where(inArray(factTransactions.contentHash, negatives));
-    const knownHashes = new Set(known.map((row) => row.hash));
-    const added = negatives.filter((hash) => !knownHashes.has(hash)).length;
+      .where(inArray(factTransactions.contentHash, [...negatives.keys()]))
+      .groupBy(factTransactions.contentHash);
+    const before = new Map(stored.map((row) => [row.hash, row.n]));
+    const added = [...negatives]
+      .map(([hash, rows]) => Math.max(0, rows.length - (before.get(hash) ?? 0)))
+      .reduce((sum, n) => sum + n, 0);
     if (added > 0) holds.push(`負の金額の明細が新しく${added}件あります`);
   }
 

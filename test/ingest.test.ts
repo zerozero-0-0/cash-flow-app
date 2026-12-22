@@ -175,6 +175,8 @@ describe("保留", () => {
     const held = await send(week(1, { transactions }));
     await approve(ctx.db, held.ingestion_id);
     expect(await send(week(2, { transactions }))).toMatchObject({ status: "accepted" });
+    const doubled = [...transactions, ...transactions];
+    expect(await send(week(3, { transactions: doubled }))).toMatchObject({ status: "held" });
   });
 
   it("保留の理由が増えていたら、承認しても取り込まずに知らせる", async () => {
@@ -201,6 +203,8 @@ describe("保留", () => {
     await send(week(3, { transactions: many(10) }));
     const later = { range: { from: "2026-12-11", to: "2026-12-20" }, transactions: [] };
     expect(await send(week(4, later))).toMatchObject({ status: "accepted" });
+    const earlier = { range: { from: "2026-12-01", to: "2026-12-09" }, transactions: [] };
+    expect(await send(week(5, earlier))).toMatchObject({ status: "accepted" });
   });
 
   it("明細の急減は保留し、前回のデータを残す", async () => {
@@ -357,12 +361,16 @@ describe("確定した指定の保護", () => {
     expect(result.warnings.join()).toContain("除外の指定は引き継いでいません");
   });
 
-  it("新しい明細への指定に引き継がれたら、古い指定は警告なしで片付く", async () => {
+  it("台帳の行が新しい摘要に書き換えられたら、古い保護を片付けて知らせる", async () => {
     await send(week(1, { ...base, labels: [confirmed] }));
     const renamed = { ...hotel, description: "架空旅館 本館" };
     const next = { ...base, transactions: [renamed] };
     const moved = label(renamed, { 京都旅行: "confirmed" }, { excluded: true });
-    expect((await send(week(2, { ...next, labels: [moved] }))).warnings).toEqual([]);
+    const result = await send(week(2, { ...next, labels: [moved] }));
+    expect(result.warnings).toEqual([
+      "確定済みの指定を引き継ぎました（2026-12-12 架空旅館 20000円 → 2026-12-12 架空旅館 本館 20000円）",
+    ]);
+    expect((await send(week(3, { ...next, labels: [moved] }))).warnings).toEqual([]);
     expect(await rows(sql`select description from label_ledger`)).toEqual([
       { description: "架空旅館 本館" },
     ]);
@@ -379,7 +387,97 @@ describe("確定した指定の保護", () => {
       }),
     );
     expect(await labels()).toEqual([]);
-    expect(result.warnings).toEqual([]);
+    expect(result.counts?.unmatched_labels).toBe(1);
+  });
+
+  describe("同じ口座・同額の明細が近くにあるとき", () => {
+    const a = tx({ description: "架空鉄道A", amount: 500, date: "2026-12-12" });
+    const b = tx({ description: "架空鉄道B", amount: 500, date: "2026-12-13" });
+    const a2 = { ...a, description: "架空鉄道A 確定" };
+    const both = { transactions: [a, b], label_definitions: definitions };
+    const trip = (t: typeof a, excluded = false) => label(t, { 旅行: "confirmed" }, { excluded });
+
+    it("片方の摘要が変わっても、もう片方の指定を引き継ぎ先と誤認しない", async () => {
+      await send(week(1, { ...both, labels: [trip(a), trip(b)] }));
+      await send(week(2, { ...both, transactions: [a2, b], labels: [trip(a), trip(b)] }));
+      expect(await labels()).toEqual([
+        "架空鉄道A 確定:旅行:needs_review",
+        "架空鉄道B:旅行:confirmed",
+      ]);
+    });
+
+    it("除外した片方の摘要が変わったら、集計に戻ることを知らせる", async () => {
+      const excluded = [a, b].map((t) => label(t, {}, { excluded: true }));
+      await send(week(1, { ...both, labels: excluded }));
+      const result = await send(week(2, { ...both, transactions: [a2, b], labels: excluded }));
+      expect(result.warnings.join()).toContain("除外の指定は引き継いでいません");
+    });
+
+    it.each<[string, Payload["labels"]]>([
+      ["前からある指定", [trip(b)]],
+      ["新しいremoved", [label(b, { 旅行: "removed" })]],
+      ["新しいauto", [label(b, { 旅行: "auto" })]],
+      ["別のラベルの確定", [label(b, { 京都旅行: "confirmed" })]],
+    ])("明細と台帳行が1週欠けても、%sでは保護を捨てない", async (name, during) => {
+      const first = name === "前からある指定" ? [trip(a), trip(b)] : [trip(a)];
+      await send(week(1, { ...both, labels: first }));
+      const missing = await send(week(2, { ...both, transactions: [b], labels: during }));
+      expect(missing.warnings.join()).toContain("台帳から消えた");
+      await send(week(3, { ...both, labels: [...during, label(a, { 旅行: "auto" })] }));
+      expect(await labels()).toContain("架空鉄道A:旅行:confirmed");
+    });
+
+    it("除外が移っていなければ、保護を捨てない", async () => {
+      await send(week(1, { ...both, transactions: [a], labels: [trip(a, true)] }));
+      await send(week(2, { ...both, transactions: [a2], labels: [trip(a2)] }));
+      expect(
+        await rows(
+          sql`select description, excluded from label_ledger order by length(description)`,
+        ),
+      ).toEqual([
+        { description: "架空鉄道A", excluded: true },
+        { description: "架空鉄道A 確定", excluded: false },
+      ]);
+    });
+
+    it("6日以上離れた新しい確定は、引き継ぎとみなさない", async () => {
+      const far = { ...b, date: "2026-12-18" };
+      await send(week(1, { ...both, transactions: [a], labels: [trip(a)] }));
+      await send(week(2, { ...both, transactions: [far], labels: [trip(far)] }));
+      expect(await rows(sql`select 1 from label_ledger`)).toHaveLength(2);
+    });
+
+    it("書き換えと同時に自動へ戻されたら、確定を残して警告し続ける", async () => {
+      await send(week(1, { ...both, transactions: [a], labels: [trip(a)] }));
+      const rewritten = { ...both, transactions: [a2], labels: [label(a2, { 旅行: "auto" })] };
+      for (const n of [2, 3]) {
+        const result = await send(week(n, rewritten));
+        expect(result.warnings.join()).toContain("台帳から消えた");
+      }
+      expect(await labels()).toEqual(["架空鉄道A 確定:旅行:auto"]);
+    });
+
+    it("指定済みの明細には、ほかの行のラベルを推測で付けない", async () => {
+      const labelsOf = [label(a, { 京都旅行: "auto" }), label(b, {})];
+      const result = await send(week(1, { ...both, transactions: [b], labels: labelsOf }));
+      expect(result.counts).toMatchObject({ labels: 0, unmatched_labels: 1 });
+    });
+  });
+
+  it("親子関係の変更を反映する", async () => {
+    await send(week(1, base));
+    const flat = definitions.map((d) => ({ ...d, parent: null }));
+    await send(week(2, { ...base, label_definitions: flat }));
+    expect(await rows(sql`select 1 from dim_labels where parent_id is not null`)).toEqual([]);
+  });
+
+  it("警告が多すぎるときは、残りの件数だけを伝える", async () => {
+    const orphans = Array.from({ length: 150 }, (_, i) =>
+      label({ ...hotel, amount: i + 1 }, { 旅行: "auto" }),
+    );
+    const { warnings } = await send(week(1, { ...base, labels: orphans }));
+    expect(warnings).toHaveLength(101);
+    expect(warnings.at(-1)).toBe("ほか50件の警告");
   });
 
   it("ラベルの定義が1週欠けても、確定を失わない", async () => {
@@ -540,6 +638,7 @@ const snapshot = async () => ({
   labels: await labels(),
   monthly: await rows(sql`select * from v_monthly_categories order by month`),
   analyses: await rows(sql`select markdown from analyses`),
+  ledger: await rows(sql`select * from label_ledger order by content_hash, seq`),
 });
 
 describe("rebuild", () => {
@@ -557,6 +656,11 @@ describe("rebuild", () => {
     await send(week(3, { transactions: [tx({ amount: -1 })] }));
 
     const before = await snapshot();
+    await ctx.db.execute(sql`
+      insert into label_ledger
+      select 'stray', 1, date, institution_name, account_name, description, amount, type, true, '[]'
+      from label_ledger limit 1
+    `);
     expect(await rebuild(ctx.db)).toBe(2);
     expect(await snapshot()).toEqual(before);
     expect(before.labels).toEqual(["架空旅館:京都旅行:confirmed"]);
