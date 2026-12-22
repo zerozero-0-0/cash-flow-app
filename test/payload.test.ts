@@ -71,6 +71,40 @@ describe("payloadSchema", () => {
     ).toEqual(["range: from が to より後です"]);
   });
 
+  it("空欄の項目は代わりの値にする", () => {
+    const blank = tx({
+      institution_name: null!,
+      account_name: "",
+      category: null!,
+      subcategory: null!,
+    });
+    const parsed = payloadSchema.parse(payload({ transactions: [blank] }));
+    expect(parsed.transactions[0]).toMatchObject({
+      institution_name: "不明",
+      account_name: "不明",
+      category: "未分類",
+      subcategory: "未分類",
+    });
+  });
+
+  it.each(["\0", "\ud800"])("保存できない文字 %j を拒む", (character) => {
+    const found = issues(payload({ transactions: [tx({ description: `店${character}` })] }));
+    expect(found).toEqual(["transactions.0.description: 使えない文字が含まれています"]);
+  });
+
+  it("書き出した日より後と、長すぎる期間を拒む", () => {
+    const at = (from: string, to: string) =>
+      issues({ ...payload(), range: { from, to }, transactions: [] });
+    expect(at("2026-12-01", "2026-12-21")).toEqual(["range: to が書き出した日より後です"]);
+    expect(at("2026-12-01", "9999-12-31")).toEqual(["range: to が書き出した日より後です"]);
+    expect(at("2024-11-30", "2026-12-20")).toEqual(["range: 期間が24か月を超えています"]);
+  });
+
+  it("全角・半角だけが違うラベル名は同じとみなす", () => {
+    const names = ["ＡＢＣ", "ABC"].map((name) => ({ name, parent: null }));
+    expect(issues(payload({ label_definitions: names })).join()).toContain("2回定義");
+  });
+
   it("ラベルの重複、未定義の親、循環を拒む", () => {
     expect(issues(payload({ label_definitions: [trip, trip] })).join()).toContain("2回定義");
     expect(
@@ -105,6 +139,7 @@ describe("coversWholeMonth", () => {
     ["2026-10", false],
     ["2026-11", true],
     ["2026-12", true],
+    ["2027-01", false],
   ])("%s → %s", (month, expected) => {
     expect(coversWholeMonth(range, month, "2026-12-20")).toBe(expected);
   });
