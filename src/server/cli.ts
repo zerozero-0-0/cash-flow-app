@@ -1,7 +1,8 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, DrizzleQueryError, eq } from "drizzle-orm";
 import { connect, type Db, runMigrations } from "./db/client.ts";
 import { ingestions } from "./db/schema.ts";
 import { requireEnv } from "./env.ts";
+import { describeError } from "./errors.ts";
 import { approve, dismiss, rebuild } from "./ingest/ingest.ts";
 import type { IngestResult } from "./ingest/types.ts";
 
@@ -40,6 +41,14 @@ async function run(db: Db, command: string, argument: string | undefined) {
       return listHeld(db);
     case "approve": {
       const result = await approve(db, parseId(argument));
+      if (result.status === "held") {
+        return console.log(
+          [
+            "保留の理由が増えていたため、取り込んでいません。確認してから、もう一度承認してください",
+            ...result.holds,
+          ].join("\n"),
+        );
+      }
       return console.log(["取り込みました", ...result.warnings].join("\n"));
     }
     case "dismiss":
@@ -57,7 +66,11 @@ const { db, close } = connect(requireEnv("DATABASE_URL"));
 try {
   await run(db, command, argument);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(
+    error instanceof DrizzleQueryError || !(error instanceof Error)
+      ? describeError(error)
+      : error.message,
+  );
   process.exitCode = 1;
 } finally {
   await close();

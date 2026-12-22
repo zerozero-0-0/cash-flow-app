@@ -7,6 +7,7 @@ import type { JWTVerifyGetKey } from "jose";
 import { createGuards } from "./auth.ts";
 import type { AuthConfig } from "./config.ts";
 import type { Db } from "./db/client.ts";
+import { describeError } from "./errors.ts";
 import { ingest } from "./ingest/ingest.ts";
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -37,10 +38,11 @@ export function createApp({ db, auth, keys }: Options) {
   });
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
-    console.error(error);
+    console.error(describeError(error));
     return c.json({ error: "サーバーでエラーが起きました" }, 500);
   });
 
+  // コンテナの死活監視用。Accessを通らないため署名は求めず、データも返さない
   app.get("/healthz", async (c) => {
     await db.execute(sql`select 1`);
     return c.json({ ok: true });

@@ -12,7 +12,12 @@ const server = serve(
   ({ address, port }) => console.log(`http://${address}:${port} で待ち受けています`),
 );
 
+// Dockerは停止の合図から10秒で強制終了するため、その前に残った接続を切る
+const FORCE_CLOSE_MS = 8000;
 const shutdown = () => {
+  setTimeout(() => {
+    if ("closeAllConnections" in server) server.closeAllConnections();
+  }, FORCE_CLOSE_MS).unref();
   server.close(async () => {
     await close();
     process.exit(0);
