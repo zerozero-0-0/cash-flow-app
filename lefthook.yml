@@ -1,0 +1,12 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{ts,tsx,js,json,css,html,yml,yaml}"
+      run: pnpm oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+    - name: lint
+      glob: "*.{ts,tsx}"
+      run: pnpm oxlint --deny-warnings {staged_files}
+    - name: typecheck
+      glob: "*.{ts,tsx}"
+      run: pnpm typecheck
