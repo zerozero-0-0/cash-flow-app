@@ -21,7 +21,6 @@ import {
 import { planLabels, type Protected, type StoredTransaction } from "./labels.ts";
 import { emptyResult, type IngestResult, type Reconciliation } from "./types.ts";
 
-const UNCATEGORIZED = "未分類";
 const MAX_WARNINGS = 100;
 
 const hash = (t: TransactionIdentity) => createHash("sha256").update(contentKey(t)).digest("hex");
@@ -70,9 +69,7 @@ async function replaceTransactions(tx: Tx, ingestionId: number, payload: Payload
   await inChunks(transactions, (chunk) =>
     tx
       .insert(dimCategories)
-      .values(
-        chunk.map((t) => ({ category: t.category, subcategory: t.subcategory || UNCATEGORIZED })),
-      )
+      .values(chunk.map((t) => ({ category: t.category, subcategory: t.subcategory })))
       .onConflictDoNothing(),
   );
   const accountIds = new Map(
@@ -99,7 +96,7 @@ async function replaceTransactions(tx: Tx, ingestionId: number, payload: Payload
       seq,
       date: t.date,
       accountId: accountIds.get(JSON.stringify([t.institution_name, t.account_name]))!,
-      categoryId: categoryIds.get(JSON.stringify([t.category, t.subcategory || UNCATEGORIZED]))!,
+      categoryId: categoryIds.get(JSON.stringify([t.category, t.subcategory]))!,
       description: t.description,
       amount: t.amount,
       type: t.type,

@@ -85,11 +85,11 @@ describe("明細の取り込み", () => {
     expect(await amounts()).toEqual([1, 500]);
   });
 
-  it("カテゴリの修正を反映し、空のサブカテゴリは未分類にする", async () => {
+  it("カテゴリの修正を反映する", async () => {
     await send(week(1));
-    await send(week(2, { transactions: [tx({ category: "日用品", subcategory: null })] }));
+    await send(week(2, { transactions: [tx({ category: "日用品", subcategory: "雑貨" })] }));
     expect(await rows(sql`select category, subcategory from v_transactions`)).toEqual([
-      { category: "日用品", subcategory: "未分類" },
+      { category: "日用品", subcategory: "雑貨" },
     ]);
   });
 });

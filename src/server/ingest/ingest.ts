@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
-import { lastDayOf, monthsBetween, toJstDate } from "../../shared/date.ts";
+import { lastDayOf, monthsBetween } from "../../shared/date.ts";
 import { type Payload, payloadSchema } from "../../shared/payload.ts";
 import type { Db, Tx } from "../db/client.ts";
 import {
@@ -41,9 +41,6 @@ async function findErrors(tx: Tx, payload: Payload, now: Date): Promise<string[]
   const exportedAt = new Date(payload.exported_at);
   if (exportedAt.getTime() > now.getTime() + CLOCK_SKEW_MS) {
     errors.push("exported_at が未来の日時です");
-  }
-  if (payload.range.to > toJstDate(exportedAt)) {
-    errors.push("range.to が書き出した日より後です");
   }
   const stale = await findStale(tx, payload);
   if (stale) errors.push(stale);
