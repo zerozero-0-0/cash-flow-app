@@ -7,3 +7,5 @@
 !vite.config.ts
 !drizzle
 !src
+!scripts/backup.sh
+!scripts/restore.sh

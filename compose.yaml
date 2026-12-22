@@ -1,7 +1,9 @@
 name: cash-flow
 
 x-app: &app
-  build: .
+  build:
+    context: .
+    target: app
   image: cash-flow-app
   environment: &app-environment
     DATABASE_URL: postgres://cashflow:${POSTGRES_PASSWORD:?}@postgres:5432/cashflow
@@ -20,6 +22,8 @@ services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    # 制約に反した行の値（明細の内容）をログに残さない
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: cashflow
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -78,10 +82,14 @@ services:
     logging: *logging
 
   backup:
-    image: postgres:18-alpine
+    build:
+      context: .
+      target: backup
+    image: cash-flow-backup
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/backup.sh"]
     init: true
+    # postgresのイメージはSIGINTを指定しており、待機中のシェルが止まらない
+    stop_signal: SIGTERM
     environment:
       PGHOST: postgres
       PGUSER: cashflow
@@ -89,12 +97,11 @@ services:
       PGDATABASE: cashflow
       TZ: Asia/Tokyo
     volumes:
-      - ./scripts/backup.sh:/backup.sh:ro
       - type: bind
         source: ${BACKUP_DIR:?}
         target: /backups
         bind:
-          # 保存先のディスクが外れているときに、空のフォルダを作って続けない
+          # 保存先のディスクが外れているときに、本体のディスクに空のフォルダを作って続けない
           create_host_path: false
     networks: [db]
     depends_on:

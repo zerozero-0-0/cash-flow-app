@@ -43,6 +43,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t cash-flow-app .
-      - name: 本番用の構成を起動し、ログインなしでは読めないことを確かめる
+      - name: 本番用の構成を起動し、認証とバックアップを確かめる
         run: ./scripts/smoke.sh

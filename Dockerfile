@@ -11,7 +11,11 @@ RUN pnpm build
 FROM base AS dependencies
 RUN pnpm install --frozen-lockfile --prod
 
-FROM node:26-alpine
+FROM postgres:18-alpine AS backup
+COPY scripts/backup.sh scripts/restore.sh /
+ENTRYPOINT ["/backup.sh"]
+
+FROM node:26-alpine AS app
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json ./
