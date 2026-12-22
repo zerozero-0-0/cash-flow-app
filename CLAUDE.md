@@ -21,7 +21,7 @@
 | `src/server/ingest/` | 検証、照合、取り込み |
 | `src/server/auth.ts` | Cloudflare Accessの署名の検証 |
 | `src/server/cli.ts` | マイグレーション、保留の承認、作り直し |
-| `src/server/queries.ts` | 画面用の集計SQL |
+| `src/server/api.ts`、`queries.ts` | 画面用のAPIと集計SQL |
 | `src/web/` | React |
 | `drizzle/` | マイグレーション。適用済みのファイルは編集しない |
 

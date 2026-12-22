@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { sql } from "drizzle-orm";
 import type { JWTVerifyGetKey } from "jose";
+import { createApi } from "./api.ts";
 import { createGuards } from "./auth.ts";
 import type { AuthConfig } from "./config.ts";
 import type { Db } from "./db/client.ts";
@@ -37,7 +38,7 @@ export function createApp({ db, auth, keys }: Options) {
     c.header("Cache-Control", "no-store");
   });
   app.onError((error, c) => {
-    if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
     console.error(describeError(error));
     return c.json({ error: "サーバーでエラーが起きました" }, 500);
   });
@@ -66,6 +67,10 @@ export function createApp({ db, auth, keys }: Options) {
       return c.json(response, HTTP_STATUS[response.status]);
     },
   );
+
+  // /api/ingest は上で応答を返すため、ここには来ない
+  app.use("*", guards.site);
+  app.route("/api", createApi(db));
 
   return app;
 }

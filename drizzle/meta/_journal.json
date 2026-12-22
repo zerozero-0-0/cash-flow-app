@@ -22,6 +22,13 @@
       "when": 1797934808055,
       "tag": "0002_label_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797934950112,
+      "tag": "0003_income_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,207 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/server/app.ts";
+import { ingest } from "../src/server/ingest/ingest.ts";
+import { getStatus } from "../src/server/queries.ts";
+import type { Payload } from "../src/shared/payload.ts";
+import { openTestDb } from "./helpers/db.ts";
+import { label, payload, tx } from "./helpers/payload.ts";
+
+let ctx: Awaited<ReturnType<typeof openTestDb>>;
+beforeAll(async () => {
+  ctx = await openTestDb();
+});
+beforeEach(async () => {
+  await ctx.reset();
+});
+afterAll(async () => {
+  await ctx.close();
+});
+
+const send = (overrides: Partial<Payload>) =>
+  ingest(ctx.db, JSON.stringify(payload(overrides)), new Date("2026-12-31T00:00:00Z"));
+async function get(path: string) {
+  const response = await createApp({ db: ctx.db, auth: { mode: "none" } }).request(`/api${path}`);
+  return { status: response.status, body: await response.json() };
+}
+
+const range = { from: "2026-10-15", to: "2026-12-20" };
+const salary = tx({
+  type: "income",
+  category: "収入",
+  subcategory: "給与",
+  description: "架空商事 給与",
+  amount: 300000,
+  date: "2026-11-25",
+});
+const points = tx({
+  type: "income",
+  category: "収入",
+  subcategory: "その他入金",
+  description: "ポイント還元",
+  amount: 50,
+  date: "2026-11-26",
+});
+
+it("受信が1件もなくても、空の結果を返す", async () => {
+  expect((await get("/months")).body).toEqual({ months: [], provisionalMonth: null });
+  expect((await get("/income")).body).toEqual({ months: [], transactions: [] });
+  expect((await get("/labels")).body).toEqual([]);
+  expect((await get("/analyses")).body).toEqual([]);
+  expect((await get("/status")).body).toMatchObject({ receivedAt: null, isStale: false });
+});
+
+describe("/months", () => {
+  it("明細のない月を0円で埋め、最終受信日を含む月を未確定にする", async () => {
+    await send({
+      range,
+      transactions: [tx({ date: "2026-12-10" })],
+      monthly_summary: [{ month: "2026-10", type: "expense", category: "食費", amount: 9000 }],
+    });
+    const { body } = await get("/months");
+    expect(body.provisionalMonth).toBe("2026-12");
+    expect(body.months).toEqual([
+      {
+        month: "2026-10",
+        expense: {
+          total: 9000,
+          source: "summary",
+          categories: [{ category: "食費", amount: 9000 }],
+        },
+        income: { total: 0, source: null, categories: [] },
+      },
+      {
+        month: "2026-11",
+        expense: { total: 0, source: null, categories: [] },
+        income: { total: 0, source: null, categories: [] },
+      },
+      {
+        month: "2026-12",
+        expense: {
+          total: 1000,
+          source: "detail",
+          categories: [{ category: "食費", amount: 1000 }],
+        },
+        income: { total: 0, source: null, categories: [] },
+      },
+    ]);
+  });
+
+  it("月の支出の明細を、ラベル付きで返す", async () => {
+    const t = tx();
+    await send({
+      transactions: [t, tx({ date: "2026-12-01", amount: 5 })],
+      label_definitions: [{ name: "旅行", parent: null }],
+      labels: [label(t, { 旅行: "auto" })],
+    });
+    const { body } = await get("/months/2026-12/expenses");
+    expect(body).toMatchObject([
+      { amount: 1000, account: "あおぞらカード", labels: [{ name: "旅行", status: "auto" }] },
+      { amount: 5, labels: [] },
+    ]);
+    expect((await get("/months/2026-13/expenses")).status).toBe(400);
+  });
+});
+
+it("/income は給与とそれ以外を分け、月次集計の月は内訳をnullにする", async () => {
+  await send({
+    range,
+    transactions: [salary, points],
+    monthly_summary: [{ month: "2026-10", type: "income", category: "収入", amount: 280000 }],
+  });
+  const { body } = await get("/income");
+  expect(body.months).toEqual([
+    { month: "2026-10", source: "summary", total: 280000, salary: null, other: null },
+    { month: "2026-11", source: "detail", total: 300050, salary: 300000, other: 50 },
+  ]);
+  expect(body.transactions).toHaveLength(2);
+});
+
+describe("/labels", () => {
+  const flight = tx({ description: "架空航空", amount: 30000, date: "2026-11-01" });
+  const hotel = tx({ description: "架空旅館", amount: 20000, date: "2026-12-12" });
+  const souvenir = tx({ description: "架空みやげ", amount: 3000, date: "2026-12-13" });
+
+  beforeEach(async () => {
+    await send({
+      range,
+      transactions: [flight, hotel, souvenir],
+      label_definitions: [
+        { name: "旅行", parent: null },
+        { name: "京都旅行", parent: "旅行" },
+        { name: "台湾旅行", parent: "旅行" },
+        { name: "使っていない", parent: null },
+      ],
+      labels: [
+        label(flight, { 台湾旅行: "confirmed" }),
+        label(hotel, { 旅行: "auto", 京都旅行: "confirmed" }),
+        label(souvenir, { 京都旅行: "auto", 台湾旅行: "auto" }, { excluded: true }),
+      ],
+    });
+  });
+
+  it("親は子の明細を含め、両方付いた明細を1回だけ数え、除外は数えない", async () => {
+    const { body } = await get("/labels");
+    const summary = Object.fromEntries(
+      body.map((l: { name: string; expense: number; count: number }) => [
+        l.name,
+        [l.expense, l.count],
+      ]),
+    );
+    expect(summary).toEqual({
+      旅行: [50000, 2],
+      京都旅行: [20000, 1],
+      台湾旅行: [30000, 1],
+      使っていない: [0, 0],
+    });
+  });
+
+  it("月をまたいだ明細の一覧を返す", async () => {
+    const labels = (await get("/labels")).body as { id: number; name: string }[];
+    const trip = labels.find((l) => l.name === "旅行")!;
+    const { body } = await get(`/labels/${trip.id}/transactions`);
+    expect(body.map((t: { description: string }) => t.description)).toEqual([
+      "架空旅館",
+      "架空航空",
+    ]);
+    expect((await get("/labels/999/transactions")).body).toEqual([]);
+    expect((await get("/labels/abc/transactions")).status).toBe(400);
+  });
+});
+
+describe("/status", () => {
+  it("最後に取り込めた受信より後の、保留と拒否だけを伝える", async () => {
+    await send({ export_id: "old", transactions: [tx({ amount: -1 })] });
+    await send({ export_id: "ok", exported_at: "2026-12-21T21:00:00+09:00" });
+    expect((await get("/status")).body).toMatchObject({ lastDay: "2026-12-20", problems: [] });
+
+    await send({
+      export_id: "new",
+      exported_at: "2026-12-22T21:00:00+09:00",
+      transactions: [tx({ amount: -1 })],
+    });
+    await ingest(ctx.db, "{");
+    expect((await get("/status")).body.problems).toEqual([
+      { id: 4, status: "rejected", reasons: ["JSONとして読めません"] },
+      { id: 3, status: "held", reasons: ["負の金額の明細が新しく1件あります"] },
+    ]);
+  });
+
+  it("8日を超えて受信がなければ知らせる", async () => {
+    await send({});
+    const after = (days: number) => new Date(Date.now() + days * 86_400_000);
+    expect((await getStatus(ctx.db, after(7.9))).isStale).toBe(false);
+    expect((await getStatus(ctx.db, after(8.1))).isStale).toBe(true);
+  });
+});
+
+it("/analyses は新しい順に返す", async () => {
+  const analysis = (markdown: string) => ({ from: "2026-12-14", to: "2026-12-20", markdown });
+  await send({ export_id: "1", analysis: analysis("古い") });
+  await send({
+    export_id: "2",
+    exported_at: "2026-12-21T21:00:00+09:00",
+    analysis: analysis("新しい"),
+  });
+  const { body } = await get("/analyses");
+  expect(body.map((a: { markdown: string }) => a.markdown)).toEqual(["新しい", "古い"]);
+});
