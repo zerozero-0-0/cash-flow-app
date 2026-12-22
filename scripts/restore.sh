@@ -14,7 +14,10 @@ createdb cashflow_restored
 pg_restore --exit-on-error --single-transaction --dbname=cashflow_restored "$file"
 count=$(sql -d cashflow_restored -c "select count(*) from ingestions")
 
-sql -d postgres --single-transaction \
+if ! sql -d postgres --single-transaction \
   -c "alter database cashflow rename to $old" \
-  -c "alter database cashflow_restored rename to cashflow"
+  -c "alter database cashflow_restored rename to cashflow"; then
+  echo "入れ替えられませんでした。今のデータは変わっていません。appを止めてから、やり直してください" >&2
+  exit 1
+fi
 echo "受信 $count 件に戻しました。入れ替える前のデータは $old に残っています"

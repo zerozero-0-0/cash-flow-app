@@ -21,7 +21,7 @@ Zero Trustの管理画面で、次の順に設定する。先にAccessを作る�
      && curl -fsS -X PUT "$URL" -H "Authorization: Bearer $CF_API_TOKEN" \
        -H "Content-Type: application/json" --data @"$APP" | jq '.success, .errors'
    rm "$APP"
-   # ポリシーが残り、ヘッダーの設定が入ったことを確かめる
+   # ヘッダーの設定が入り、ポリシー（Service Authは non_identity と表示されるはず）が残ったことを確かめる
    curl -fsS "$URL" -H "Authorization: Bearer $CF_API_TOKEN" \
      | jq '.result | {domain, read_service_tokens_from_header, policies: [.policies[]?.decision]}'
    ```
@@ -50,18 +50,18 @@ docker compose ps -a
 
 `app`と`backup`が`healthy`になれば動いている（`migrate`は終了していてよい）。ブラウザで開き、Cloudflareのログインの後に「まだデータを受信していません」と出ることを確かめる。
 
-サーバーの再起動後も自動で戻るよう、Dockerの自動起動を有効にする。保存先のディスクより先にDockerが起動すると`backup`が止まったままになるため、順序も指定する。
+サーバーの再起動後も自動で戻るよう、Dockerの自動起動を有効にする。保存先のディスクより先にDockerが起動すると`backup`が止まったままになるため、順序も指定する。名前は`systemd-escape --path --suffix=mount /mnt/backup`で調べる。
 
 ```bash
 sudo systemctl enable docker
 sudo systemctl edit docker
 ```
 
-開いた画面に、保存先のパスを書く。
+開いた画面に書く。`Requires`や`RequiresMountsFor`は使わない。ディスクが壊れたときに、Dockerごとサイトが止まるため。
 
 ```ini
 [Unit]
-RequiresMountsFor=/mnt/backup
+After=mnt-backup.mount
 ```
 
 ## 3. Museのコネクタ
@@ -95,7 +95,14 @@ docker compose pull postgres cloudflared
 docker compose up -d
 ```
 
-マイグレーションに失敗すると、`app`は起動せずサイトが止まる。`docker compose logs migrate`で原因を確かめる。前の版に戻すときは、`git switch --detach <前のコミット>`の後に、更新の直前のバックアップを復元する。
+マイグレーションに失敗すると、`app`は起動せずサイトが止まる。`docker compose logs migrate`で原因を確かめ、前の版に戻す。
+
+```bash
+git switch --detach <前のコミット>
+docker compose up -d --build
+```
+
+失敗したマイグレーションは取り消されるため、データはそのまま使える。更新が成功した後に戻す場合や、データがおかしい場合だけ、続けて「復元」を行う。次に更新するときは、先に`git switch main`で戻る。
 
 PostgreSQLのメジャーバージョンは、イメージの番号を変えるだけでは上がらない。バックアップを取り、新しいボリュームに復元する。
 

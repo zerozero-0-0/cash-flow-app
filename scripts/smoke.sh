@@ -1,5 +1,6 @@
 #!/bin/sh
-# 本番用の構成を、仮の値と使い捨てのボリュームで起動して確かめる（cloudflaredは除く）
+# 本番用の構成を、仮の値と使い捨てのボリュームで起動して確かめる（cloudflaredは除く）。
+# イメージの名前が本番と同じため、本番のサーバーでは実行しない
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -14,6 +15,8 @@ finish() {
   code=$?
   [ "$code" = 0 ] || compose logs --tail 50
   compose down --volumes --timeout 5 >/dev/null 2>&1
+  # Linuxではコンテナのrootが作ったファイルを消せないことがある
+  rm -rf "$BACKUP_DIR" 2>/dev/null || true
   exit "$code"
 }
 trap finish EXIT
@@ -60,6 +63,8 @@ in_backup /backup.sh once
 echo "バックアップの時点に戻せること"
 latest=$(in_backup sh -c 'ls /backups | sort | tail -n 1')
 add_ingestion
+if in_backup /restore.sh "$latest"; then fail "appが動いたまま、入れ替えてしまいました"; fi
+[ "$(sql 'select count(*) from ingestions')" = 2 ] || fail "入れ替えに失敗した後、件数が変わりました"
 compose stop app
 in_backup /restore.sh "$latest"
 [ "$(sql 'select count(*) from ingestions')" = 1 ] || fail "戻した後の件数が違います"
