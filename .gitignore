@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+backups/
+# 実データを誤ってコミットしないための保険
+/data/
+*.dump
+*.export.json
+.DS_Store
