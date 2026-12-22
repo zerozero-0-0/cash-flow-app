@@ -4,7 +4,8 @@
   "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
   "rules": {
     "react/react-in-jsx-scope": "off",
-    "typescript/no-explicit-any": "error"
+    "typescript/no-explicit-any": "error",
+    "eslint/no-await-in-loop": "off"
   },
   "ignorePatterns": ["dist", "drizzle"]
 }
