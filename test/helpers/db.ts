@@ -26,7 +26,7 @@ export async function openTestDb() {
     reset: () =>
       connection.db.execute(sql`
         truncate ingestions, dim_accounts, dim_categories, dim_labels, fact_transactions,
-          bridge_transaction_labels, fact_monthly_summaries, analyses restart identity cascade
+          bridge_transaction_labels, label_ledger, fact_monthly_summaries, analyses restart identity cascade
       `),
   };
 }

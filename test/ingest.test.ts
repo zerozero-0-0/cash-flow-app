@@ -85,6 +85,24 @@ describe("明細の取り込み", () => {
     expect(await amounts()).toEqual([1, 500]);
   });
 
+  it("1文に収まらない件数でも、1件も落とさない", async () => {
+    const transactions = Array.from({ length: 2500 }, (_, i) =>
+      tx({ description: `架空ストア${i}`, amount: i }),
+    );
+    await send(week(1, { transactions }));
+    const [row] = await rows(
+      sql`select count(*)::int as n, sum(amount)::int as total from fact_transactions`,
+    );
+    expect(row).toEqual({ n: 2500, total: (2499 * 2500) / 2 });
+  });
+
+  it("表記だけが違う口座を1つにまとめる", async () => {
+    await send(
+      week(1, { transactions: ["ＡＢ銀行", "AB銀行"].map((name) => tx({ account_name: name })) }),
+    );
+    expect(await rows(sql`select name from dim_accounts`)).toEqual([{ name: "AB銀行" }]);
+  });
+
   it("カテゴリの修正を反映する", async () => {
     await send(week(1));
     await send(week(2, { transactions: [tx({ category: "日用品", subcategory: "雑貨" })] }));
@@ -105,6 +123,11 @@ describe("拒否", () => {
       "後です",
     ],
     ["古いデータ", week(2, { exported_at: "2026-12-20T00:00:00+09:00" }), "新しくありません"],
+    [
+      "同じ日時の別データ",
+      week(2, { exported_at: "2026-12-21T21:00:00+09:00" }),
+      "新しくありません",
+    ],
     ["同じIDで別の内容", { ...week(2), export_id: "export-1" }, "内容の違うデータ"],
   ])("%s: 原本だけ残し、表示中のデータを変えない", async (_name, input, message) => {
     await send(week(1));
@@ -118,7 +141,7 @@ describe("拒否", () => {
     ]);
   });
 
-  it.each(["{ 壊れたJSON", "", "\0", '{"description":"\\u0000"}'])(
+  it.each(["{ 壊れたJSON", "", "\0", '{"description":"\\u0000"}', '{"\\u0000\\ud800":1}'])(
     "読めない本文 %j も原本を残す",
     async (body) => {
       const result = await ingest(ctx.db, body, NOW);
@@ -139,12 +162,45 @@ const many = (n: number) =>
 describe("保留", () => {
   it("負の金額は保留し、承認すると支出から差し引く", async () => {
     const result = await send(week(1, { transactions: [tx(), tx({ amount: -300 })] }));
-    expect(result).toMatchObject({ status: "held", holds: ["負の金額の明細が1件あります"] });
+    expect(result).toMatchObject({ status: "held", holds: ["負の金額の明細が新しく1件あります"] });
     expect(await amounts()).toEqual([]);
 
     await approve(ctx.db, result.ingestion_id);
     expect(await amounts()).toEqual([1000, -300]);
     await expect(approve(ctx.db, result.ingestion_id)).rejects.toThrow("保留中ではありません");
+  });
+
+  it("承認済みの負の明細は、翌週に保留しない", async () => {
+    const transactions = [tx({ amount: -300 })];
+    const held = await send(week(1, { transactions }));
+    await approve(ctx.db, held.ingestion_id);
+    expect(await send(week(2, { transactions }))).toMatchObject({ status: "accepted" });
+  });
+
+  it("保留の理由が増えていたら、承認しても取り込まずに知らせる", async () => {
+    const held = await send(week(2, { transactions: [tx({ amount: -1 })] }));
+    await send(week(1, { transactions: many(20) }));
+    const first = await approve(ctx.db, held.ingestion_id);
+    expect(first).toMatchObject({ status: "held" });
+    expect(first.holds).toContain("2026-12 の明細が20件から1件に減っています");
+    expect(await amounts()).toHaveLength(20);
+    const second = await approve(ctx.db, held.ingestion_id);
+    expect(second).toMatchObject({ status: "accepted", holds: first.holds });
+  });
+
+  it("破棄したものと同じ内容の再送には、破棄済みと答える", async () => {
+    const input = week(1, { transactions: [tx({ amount: -1 })] });
+    const held = await send(input);
+    await dismiss(ctx.db, held.ingestion_id);
+    expect(await send(input)).toMatchObject({ status: "rejected", duplicate: true });
+  });
+
+  it("9件以下の月の減少と、範囲の外の明細は急減とみなさない", async () => {
+    await send(week(1, { transactions: many(9) }));
+    expect(await send(week(2, { transactions: many(1) }))).toMatchObject({ status: "accepted" });
+    await send(week(3, { transactions: many(10) }));
+    const later = { range: { from: "2026-12-11", to: "2026-12-20" }, transactions: [] };
+    expect(await send(week(4, later))).toMatchObject({ status: "accepted" });
   });
 
   it("明細の急減は保留し、前回のデータを残す", async () => {
@@ -201,8 +257,10 @@ describe("ラベル", () => {
     await send(week(1, { ...base, labels: [label(hotel, { 京都旅行: "confirmed" })] }));
     const reverted = await send(week(2, { ...base, labels: [label(hotel, { 京都旅行: "auto" })] }));
     expect(reverted.warnings.join()).toContain("auto に戻された");
-    const vanished = await send(week(3, { ...base, labels: [] }));
-    expect(vanished.warnings.join()).toContain("removed の指定なしに消えた");
+    const unlabeled = await send(week(3, { ...base, labels: [label(hotel, {})] }));
+    expect(unlabeled.warnings.join()).toContain("removed の指定なしに消えた");
+    const vanished = await send(week(4, { ...base, labels: [] }));
+    expect(vanished.warnings.join()).toContain("台帳から消えた");
     expect(await labels()).toEqual(["架空旅館:京都旅行:confirmed"]);
   });
 
@@ -217,9 +275,7 @@ describe("ラベル", () => {
 
   it("定義にないラベルは要確認にする", async () => {
     const result = await send(week(1, { ...base, labels: [label(hotel, { 謎: "confirmed" })] }));
-    expect(result.warnings).toEqual([
-      "ラベル「謎」は label_definitions にないため、要確認にしました",
-    ]);
+    expect(result.warnings).toEqual(["ラベル「謎」が label_definitions にありません"]);
     expect(await labels()).toEqual(["架空旅館:謎:needs_review"]);
   });
 
@@ -262,7 +318,7 @@ describe("ラベル", () => {
     await send(week(1, { ...base, labels: [label(hotel, {}, { excluded: true })] }));
     expect(await amounts()).toEqual([]);
     const vanished = await send(week(2, base));
-    expect(vanished.warnings.join()).toContain("除外の指定が台帳から消えた");
+    expect(vanished.warnings.join()).toContain("確定済みの指定が台帳から消えた");
     expect(await amounts()).toEqual([]);
     await send(week(3, { ...base, labels: [label(hotel, {}, { excluded: false })] }));
     expect(await amounts()).toEqual([20000]);
@@ -274,6 +330,149 @@ const summary = (month: string, category: string, amount: number) => ({
   type: "expense" as const,
   category,
   amount,
+});
+
+describe("確定した指定の保護", () => {
+  const base = { transactions: [hotel], label_definitions: definitions };
+  const confirmed = label(hotel, { 京都旅行: "confirmed" }, { excluded: true });
+
+  it("明細が1週だけ欠け、台帳からも消えても、明細が戻れば元どおりになる", async () => {
+    await send(week(1, { ...base, labels: [confirmed] }));
+    const missing = await send(week(2, { label_definitions: definitions, labels: [] }));
+    expect(missing.warnings.join()).toContain("確定済みの指定が台帳から消えた");
+    expect(missing.counts?.unmatched_labels).toBe(1);
+
+    await send(
+      week(3, { ...base, labels: [label(hotel, { 京都旅行: "auto" }, { excluded: true })] }),
+    );
+    expect(await labels()).toEqual(["架空旅館:京都旅行:confirmed"]);
+    expect(await amounts()).toEqual([]);
+  });
+
+  it("摘要が変わり、同じ週に台帳からも消えたら、要確認で引き継いで警告する", async () => {
+    await send(week(1, { ...base, labels: [confirmed] }));
+    const renamed = { ...hotel, description: "架空旅館 本館" };
+    const result = await send(week(2, { ...base, transactions: [renamed], labels: [] }));
+    expect(await labels()).toEqual(["架空旅館 本館:京都旅行:needs_review"]);
+    expect(result.warnings.join()).toContain("除外の指定は引き継いでいません");
+  });
+
+  it("新しい明細への指定に引き継がれたら、古い指定は警告なしで片付く", async () => {
+    await send(week(1, { ...base, labels: [confirmed] }));
+    const renamed = { ...hotel, description: "架空旅館 本館" };
+    const next = { ...base, transactions: [renamed] };
+    const moved = label(renamed, { 京都旅行: "confirmed" }, { excluded: true });
+    expect((await send(week(2, { ...next, labels: [moved] }))).warnings).toEqual([]);
+    expect(await rows(sql`select description from label_ledger`)).toEqual([
+      { description: "架空旅館 本館" },
+    ]);
+  });
+
+  it("古い台帳の行が残っていても、外したラベルが隣の明細へ移らない", async () => {
+    const a = { ...hotel, description: "A", date: "2026-12-13" };
+    const b = { ...hotel, description: "B", date: "2026-12-14" };
+    const result = await send(
+      week(1, {
+        ...base,
+        transactions: [a, b],
+        labels: [label(hotel, { 旅行: "auto" }), label(a, { 旅行: "removed" })],
+      }),
+    );
+    expect(await labels()).toEqual([]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("ラベルの定義が1週欠けても、確定を失わない", async () => {
+    const entry = label(hotel, { 京都旅行: "confirmed" });
+    await send(week(1, { ...base, labels: [entry] }));
+    const missing = await send(week(2, { ...base, label_definitions: [], labels: [entry] }));
+    expect(missing.warnings.join("\n")).toContain(
+      "定義と親子関係がなくなりました：「旅行」「京都旅行」",
+    );
+    expect(await labels()).toEqual(["架空旅館:京都旅行:confirmed"]);
+  });
+
+  it("needs_review への格下げも防ぐ", async () => {
+    await send(week(1, { ...base, labels: [label(hotel, { 旅行: "confirmed" })] }));
+    await send(week(2, { ...base, labels: [label(hotel, { 旅行: "needs_review" })] }));
+    expect(await labels()).toEqual(["架空旅館:旅行:confirmed"]);
+  });
+
+  it("連番が違えば、別の明細として保護する", async () => {
+    const entry = label(hotel, { 旅行: "confirmed" }, { seq: 2, excluded: true });
+    await send(week(1, { ...base, transactions: [hotel, hotel], labels: [entry] }));
+    await send(week(2, { ...base, transactions: [hotel, hotel], labels: [] }));
+    expect(
+      await rows(sql`
+        select t.seq, t.excluded from bridge_transaction_labels b
+        join fact_transactions t on t.id = b.transaction_id
+      `),
+    ).toEqual([{ seq: 2, excluded: true }]);
+  });
+
+  it("除外が解除されたら警告する", async () => {
+    await send(week(1, { ...base, labels: [confirmed] }));
+    const result = await send(
+      week(2, { ...base, labels: [label(hotel, { 京都旅行: "confirmed" })] }),
+    );
+    expect(result.warnings.join()).toContain("除外が解除され、集計に戻りました");
+  });
+
+  it("除外した重複の片方がなくなったら、残りの確認を促す", async () => {
+    const entry = label(hotel, {}, { excluded: true });
+    await send(week(1, { ...base, transactions: [hotel, hotel], labels: [entry] }));
+    const result = await send(week(2, { ...base, labels: [entry] }));
+    expect(result.warnings.join()).toContain("同じ内容の明細が2件から1件に減りました");
+  });
+});
+
+describe("近い明細への引き継ぎ", () => {
+  const settled = { ...hotel, description: "確定後の摘要", date: "2026-12-12" };
+  const cancelled = { ...hotel, description: "取消", date: "2026-12-08" };
+
+  it.each([
+    ["日付順", false],
+    ["逆順", true],
+  ])("台帳の並び順によらず、最も近い組を選ぶ（%s）", async (_name, isReversed) => {
+    const ledger = [label(cancelled, { 旅行: "auto" }), label(hotel, { 京都旅行: "confirmed" })];
+    const result = await send(
+      week(1, {
+        transactions: [settled],
+        label_definitions: definitions,
+        labels: isReversed ? ledger.toReversed() : ledger,
+      }),
+    );
+    expect(await labels()).toEqual(["確定後の摘要:京都旅行:needs_review"]);
+    expect(result.counts?.unmatched_labels).toBe(1);
+  });
+
+  it("同じ近さの台帳の行が2件あれば付けない", async () => {
+    const other = { ...hotel, description: "別の宿" };
+    await send(
+      week(1, {
+        transactions: [settled],
+        label_definitions: definitions,
+        labels: [label(hotel, { 京都旅行: "auto" }), label(other, { 旅行: "auto" })],
+      }),
+    );
+    expect(await labels()).toEqual([]);
+  });
+
+  it.each([
+    ["5日後", { date: "2026-12-17" }, 1],
+    ["6日後", { date: "2026-12-18" }, 0],
+    ["別の口座", { account_name: "ほかの口座" }, 0],
+    ["収入", { type: "income" as const }, 0],
+  ])("%sの明細", async (_name, change, expected) => {
+    const result = await send(
+      week(1, {
+        transactions: [{ ...settled, ...change }],
+        label_definitions: definitions,
+        labels: [label(hotel, { 旅行: "auto" })],
+      }),
+    );
+    expect(result.counts?.labels).toBe(expected);
+  });
 });
 
 describe("月次集計との照合", () => {
@@ -293,6 +492,30 @@ describe("月次集計との照合", () => {
     ]);
     expect(result.warnings).toEqual([
       "2026-12 の支出が、MEの月次集計とずれています（明細 1000円、集計 1500円）",
+    ]);
+  });
+
+  it("月の途中からの範囲は、その月の集計と照合しない", async () => {
+    const result = await send(
+      week(0, {
+        range: { from: "2026-11-15", to: "2026-12-20" },
+        monthly_summary: [{ month: "2026-11", type: "expense", category: "食費", amount: 9000 }],
+      }),
+    );
+    expect(result.reconciliation).toEqual([]);
+  });
+
+  it("以前より減った月を警告する", async () => {
+    const monthly = (category: string, amount: number) => ({
+      month: "2026-10",
+      type: "expense" as const,
+      category,
+      amount,
+    });
+    await send(week(1, { monthly_summary: [monthly("住宅", 100000), monthly("食費", 50000)] }));
+    const result = await send(week(2, { monthly_summary: [monthly("食費", 50000)] }));
+    expect(result.warnings).toEqual([
+      "2026-10 の支出の月次集計が、150000円から50000円に減りました",
     ]);
   });
 

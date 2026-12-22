@@ -9,7 +9,8 @@
   "rules": {
     "react/react-in-jsx-scope": "off",
     "typescript/no-explicit-any": "error",
-    "eslint/no-await-in-loop": "off"
+    "eslint/no-await-in-loop": "off",
+    "oxc/no-map-spread": "off"
   },
   "ignorePatterns": ["dist", "drizzle"],
   "overrides": [

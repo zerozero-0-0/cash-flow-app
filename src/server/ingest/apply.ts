@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, between, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, between, count, eq, gt, inArray, notExists, notInArray, sql } from "drizzle-orm";
 import { monthsBetween, toJstDate } from "../../shared/date.ts";
 import {
   contentKey,
@@ -17,14 +17,20 @@ import {
   dimLabels,
   factMonthlySummaries,
   factTransactions,
+  labelLedger,
 } from "../db/schema.ts";
-import { planLabels, type Protected, type StoredTransaction } from "./labels.ts";
+import { type LedgerEntry, planLabels, type StoredTransaction } from "./labels.ts";
 import { emptyResult, type IngestResult, type Reconciliation } from "./types.ts";
 
 const MAX_WARNINGS = 100;
+const TYPE_NAMES = { expense: "支出", income: "収入" } as const;
 
-const hash = (t: TransactionIdentity) => createHash("sha256").update(contentKey(t)).digest("hex");
-const keyOf = (contentHash: string, seq: number) => `${contentHash}#${seq}`;
+const total = (rows: { type: string; amount: number }[], type: string) =>
+  rows.filter((r) => r.type === type).reduce((sum, r) => sum + r.amount, 0);
+
+export const contentHash = (t: TransactionIdentity) =>
+  createHash("sha256").update(contentKey(t)).digest("hex");
+const keyOf = (hash: string, seq: number) => `${hash}#${seq}`;
 const looseKey = (t: Omit<TransactionIdentity, "date" | "description">) =>
   JSON.stringify([normalize(t.institution_name), normalize(t.account_name), t.amount, t.type]);
 
@@ -33,31 +39,70 @@ async function inChunks<T>(rows: T[], run: (chunk: T[]) => Promise<unknown>) {
   for (let i = 0; i < rows.length; i += 1000) await run(rows.slice(i, i + 1000));
 }
 
-async function readProtected(tx: Tx): Promise<Protected> {
-  const labels = await tx
-    .select({
-      hash: factTransactions.contentHash,
-      seq: factTransactions.seq,
-      name: dimLabels.name,
-    })
-    .from(bridgeTransactionLabels)
-    .innerJoin(factTransactions, eq(factTransactions.id, bridgeTransactionLabels.transactionId))
-    .innerJoin(dimLabels, eq(dimLabels.id, bridgeTransactionLabels.labelId))
-    .where(eq(bridgeTransactionLabels.status, "confirmed"));
-  const confirmed = new Map<string, Set<string>>();
-  for (const row of labels) {
-    const key = keyOf(row.hash, row.seq);
-    confirmed.set(key, (confirmed.get(key) ?? new Set()).add(row.name));
-  }
-  const excluded = await tx
-    .select({ hash: factTransactions.contentHash, seq: factTransactions.seq })
+async function readLedger(tx: Tx): Promise<LedgerEntry[]> {
+  const rows = await tx.select().from(labelLedger);
+  return rows.map((row) => {
+    const identity = {
+      date: row.date,
+      institution_name: row.institutionName,
+      account_name: row.accountName,
+      description: row.description,
+      amount: row.amount,
+      type: row.type,
+    };
+    return {
+      ...identity,
+      key: keyOf(row.contentHash, row.seq),
+      looseKey: looseKey(identity),
+      excluded: row.excluded,
+      labels: row.labels,
+    };
+  });
+}
+
+async function replaceLedger(tx: Tx, entries: LedgerEntry[]) {
+  await tx.delete(labelLedger);
+  await inChunks(entries, (chunk) =>
+    tx.insert(labelLedger).values(
+      chunk.map((e) => {
+        const [hash, seq] = e.key.split("#") as [string, string];
+        return {
+          contentHash: hash,
+          seq: Number(seq),
+          date: e.date,
+          institutionName: e.institution_name,
+          accountName: e.account_name,
+          description: e.description,
+          amount: e.amount,
+          type: e.type,
+          excluded: e.excluded,
+          labels: e.labels,
+        };
+      }),
+    ),
+  );
+}
+
+/** 同じ内容の明細の件数。1件だけのものは含まない */
+async function countDuplicates(tx: Tx): Promise<Map<string, number>> {
+  const rows = await tx
+    .select({ hash: factTransactions.contentHash, n: count() })
     .from(factTransactions)
-    .where(eq(factTransactions.excluded, true));
-  return { confirmed, excluded: new Set(excluded.map((row) => keyOf(row.hash, row.seq))) };
+    .groupBy(factTransactions.contentHash)
+    .having(gt(count(), 1));
+  return new Map(rows.map((row) => [row.hash, row.n]));
 }
 
 async function replaceTransactions(tx: Tx, ingestionId: number, payload: Payload) {
-  const { range, transactions } = payload;
+  const { range } = payload;
+  // 表記の揺れで口座やカテゴリが割れないようにする
+  const transactions = payload.transactions.map((t) => ({
+    ...t,
+    institution_name: normalize(t.institution_name),
+    account_name: normalize(t.account_name),
+    category: normalize(t.category),
+    subcategory: normalize(t.subcategory),
+  }));
   await tx.delete(factTransactions).where(between(factTransactions.date, range.from, range.to));
 
   await inChunks(transactions, (chunk) =>
@@ -87,12 +132,12 @@ async function replaceTransactions(tx: Tx, ingestionId: number, payload: Payload
 
   const lastSeq = new Map<string, number>();
   const rows = transactions.map((t) => {
-    const contentHash = hash(t);
-    const seq = (lastSeq.get(contentHash) ?? 0) + 1;
-    lastSeq.set(contentHash, seq);
+    const hash = contentHash(t);
+    const seq = (lastSeq.get(hash) ?? 0) + 1;
+    lastSeq.set(hash, seq);
     return {
       ingestionId,
-      contentHash,
+      contentHash: hash,
       seq,
       date: t.date,
       accountId: accountIds.get(JSON.stringify([t.institution_name, t.account_name]))!,
@@ -134,7 +179,7 @@ async function replaceLabelDefinitions(tx: Tx, payload: Payload, usedNames: Set<
   return ids;
 }
 
-async function replaceLabels(tx: Tx, payload: Payload, previous: Protected) {
+async function replaceLabels(tx: Tx, payload: Payload, duplicatesBefore: Map<string, number>) {
   const stored = await tx
     .select({
       id: factTransactions.id,
@@ -155,12 +200,33 @@ async function replaceLabels(tx: Tx, payload: Payload, previous: Protected) {
     looseKey: looseKey(t),
     date: t.date,
   }));
+  const defined = new Set(payload.label_definitions.map((d) => d.name));
   const plan = planLabels(
-    payload.labels.map((l) => ({ ...l, key: keyOf(hash(l), l.seq), looseKey: looseKey(l) })),
+    payload.labels.map((l) => ({ ...l, key: keyOf(contentHash(l), l.seq), looseKey: looseKey(l) })),
+    await readLedger(tx),
     transactions,
-    new Set(payload.label_definitions.map((d) => d.name)),
-    previous,
+    defined,
   );
+  await replaceLedger(tx, plan.ledger);
+
+  const excluded = new Set(plan.excludedIds);
+  const countsNow = Map.groupBy(stored, (t) => t.contentHash);
+  for (const [hash, before] of duplicatesBefore) {
+    const rows = countsNow.get(hash) ?? [];
+    if (rows.length >= before || !rows.some((t) => excluded.has(t.id))) continue;
+    plan.warnings.push(
+      `同じ内容の明細が${before}件から${rows.length}件に減りました。残った明細の除外が正しいか確認してください（${rows[0]!.date} ${rows[0]!.amount}円）`,
+    );
+  }
+
+  const lost = await tx
+    .select({ name: dimLabels.name })
+    .from(dimLabels)
+    .where(and(eq(dimLabels.isDefined, true), notInArray(dimLabels.name, [...defined])));
+  if (lost.length > 0) {
+    const names = lost.map((l) => `「${l.name}」`).join("");
+    plan.warnings.push(`ラベルの定義と親子関係がなくなりました：${names}`);
+  }
 
   await tx.delete(bridgeTransactionLabels);
   const labelIds = await replaceLabelDefinitions(
@@ -199,17 +265,34 @@ async function replaceLabels(tx: Tx, payload: Payload, previous: Protected) {
   return plan;
 }
 
-async function replaceSummaries(tx: Tx, ingestionId: number, payload: Payload) {
+/** 月次集計を入れ替え、以前より減った月の警告を返す */
+async function replaceSummaries(tx: Tx, ingestionId: number, payload: Payload): Promise<string[]> {
   const months = [...new Set(payload.monthly_summary.map((s) => s.month))];
-  if (months.length === 0) return;
+  if (months.length === 0) return [];
+  const before = await tx
+    .select()
+    .from(factMonthlySummaries)
+    .where(inArray(factMonthlySummaries.month, months));
+  const warnings = months.flatMap((month) =>
+    (["expense", "income"] as const).flatMap((type) => {
+      const old = total(
+        before.filter((s) => s.month === month),
+        type,
+      );
+      const now = total(
+        payload.monthly_summary.filter((s) => s.month === month),
+        type,
+      );
+      if (now >= old) return [];
+      return [`${month} の${TYPE_NAMES[type]}の月次集計が、${old}円から${now}円に減りました`];
+    }),
+  );
   await tx.delete(factMonthlySummaries).where(inArray(factMonthlySummaries.month, months));
   await inChunks(payload.monthly_summary, (chunk) =>
     tx.insert(factMonthlySummaries).values(chunk.map((s) => ({ ...s, ingestionId }))),
   );
+  return warnings;
 }
-
-const total = (rows: { type: string; amount: number }[], type: string) =>
-  rows.filter((r) => r.type === type).reduce((sum, r) => sum + r.amount, 0);
 
 /** 明細の合計とMEの月次集計を比べる。MEの集計には除外の指定がないため、除外分も含める */
 export function reconcile(payload: Payload): Reconciliation[] {
@@ -235,10 +318,10 @@ export async function applyPayload(
   ingestionId: number,
   payload: Payload,
 ): Promise<IngestResult> {
-  const previous = await readProtected(tx);
+  const duplicatesBefore = await countDuplicates(tx);
   await replaceTransactions(tx, ingestionId, payload);
-  const plan = await replaceLabels(tx, payload, previous);
-  await replaceSummaries(tx, ingestionId, payload);
+  const plan = await replaceLabels(tx, payload, duplicatesBefore);
+  const summaryWarnings = await replaceSummaries(tx, ingestionId, payload);
   if (payload.analysis) {
     await tx.insert(analyses).values({
       ingestionId,
@@ -253,9 +336,9 @@ export async function applyPayload(
     .filter((r) => r.detail !== r.summary)
     .map(
       (r) =>
-        `${r.month} の${r.type === "expense" ? "支出" : "収入"}が、MEの月次集計とずれています（明細 ${r.detail}円、集計 ${r.summary}円）`,
+        `${r.month} の${TYPE_NAMES[r.type]}が、MEの月次集計とずれています（明細 ${r.detail}円、集計 ${r.summary}円）`,
     );
-  const warnings = [...gaps, ...plan.warnings];
+  const warnings = [...gaps, ...summaryWarnings, ...plan.warnings];
   if (warnings.length > MAX_WARNINGS) {
     const rest = warnings.length - MAX_WARNINGS;
     warnings.splice(MAX_WARNINGS, rest, `ほか${rest}件の警告`);

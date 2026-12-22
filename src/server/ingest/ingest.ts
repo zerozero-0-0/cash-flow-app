@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { lastDayOf, monthsBetween } from "../../shared/date.ts";
 import { type Payload, payloadSchema } from "../../shared/payload.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -12,8 +12,9 @@ import {
   factMonthlySummaries,
   factTransactions,
   ingestions,
+  labelLedger,
 } from "../db/schema.ts";
-import { applyPayload } from "./apply.ts";
+import { applyPayload, contentHash } from "./apply.ts";
 import { emptyResult, type IngestResponse, type IngestResult } from "./types.ts";
 
 const MAX_ERRORS = 50;
@@ -49,8 +50,17 @@ async function findErrors(tx: Tx, payload: Payload, now: Date): Promise<string[]
 
 async function findHolds(tx: Tx, payload: Payload): Promise<string[]> {
   const holds: string[] = [];
-  const negatives = payload.transactions.filter((t) => t.amount < 0).length;
-  if (negatives > 0) holds.push(`負の金額の明細が${negatives}件あります`);
+  // 承認済みの明細は翌週以降も届くため、新しいものだけを数える
+  const negatives = payload.transactions.filter((t) => t.amount < 0).map(contentHash);
+  if (negatives.length > 0) {
+    const known = await tx
+      .selectDistinct({ hash: factTransactions.contentHash })
+      .from(factTransactions)
+      .where(inArray(factTransactions.contentHash, negatives));
+    const knownHashes = new Set(known.map((row) => row.hash));
+    const added = negatives.filter((hash) => !knownHashes.has(hash)).length;
+    if (added > 0) holds.push(`負の金額の明細が新しく${added}件あります`);
+  }
 
   const { range, transactions } = payload;
   for (const month of monthsBetween(range.from, range.to)) {
@@ -69,6 +79,9 @@ async function findHolds(tx: Tx, payload: Payload): Promise<string[]> {
   return holds;
 }
 
+/** 受信した項目名などが入る文言を、PostgreSQLに保存できる形にする */
+const storable = (text: string) => text.toWellFormed().replaceAll("\0", "\uFFFD");
+
 function parseBody(body: string): { payload: Payload } | { errors: string[] } {
   let raw: unknown;
   try {
@@ -78,7 +91,7 @@ function parseBody(body: string): { payload: Payload } | { errors: string[] } {
   }
   const parsed = payloadSchema.safeParse(raw);
   if (parsed.success) return { payload: parsed.data };
-  const errors = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  const errors = parsed.error.issues.map((i) => storable(`${i.path.join(".")}: ${i.message}`));
   const rest = errors.length - MAX_ERRORS;
   return { errors: rest > 0 ? [...errors.slice(0, MAX_ERRORS), `ほか${rest}件`] : errors };
 }
@@ -111,7 +124,14 @@ export async function ingest(db: Db, body: string, now = new Date()): Promise<In
     const [existing] = await tx
       .select()
       .from(ingestions)
-      .where(and(eq(ingestions.exportId, payload.export_id), ne(ingestions.status, "rejected")));
+      .where(
+        and(
+          eq(ingestions.exportId, payload.export_id),
+          // 破棄したものと同じ内容なら、再び保留にせず破棄済みと答える
+          or(ne(ingestions.status, "rejected"), eq(ingestions.bodySha256, bodySha256)),
+        ),
+      )
+      .orderBy(desc(ingestions.id));
     if (existing) {
       if (existing.bodySha256 !== bodySha256) {
         return reject(["同じ export_id で内容の違うデータを受信済みです"]);
@@ -156,7 +176,7 @@ async function readHeld(tx: Tx, id: number) {
   return row;
 }
 
-/** 保留中の受信を、人が確認したうえで取り込む */
+/** 保留中の受信を、人が確認したうえで取り込む。保留の理由が増えていれば、取り込まずに返す */
 export async function approve(db: Db, id: number): Promise<IngestResult> {
   return db.transaction(async (tx) => {
     await lock(tx);
@@ -164,8 +184,14 @@ export async function approve(db: Db, id: number): Promise<IngestResult> {
     const payload = parseStored(row.body);
     const stale = await findStale(tx, payload);
     if (stale) throw new Error(stale);
-    const applied = await applyPayload(tx, id, payload);
-    const result = { ...applied, holds: (row.result as IngestResult).holds };
+    const known = (row.result as IngestResult).holds;
+    const holds = await findHolds(tx, payload);
+    if (holds.some((reason) => !known.includes(reason))) {
+      const result = { ...emptyResult("held"), holds };
+      await tx.update(ingestions).set({ result }).where(eq(ingestions.id, id));
+      return result;
+    }
+    const result = { ...(await applyPayload(tx, id, payload)), holds };
     await tx.update(ingestions).set({ status: "accepted", result }).where(eq(ingestions.id, id));
     return result;
   });
@@ -190,6 +216,7 @@ export async function rebuild(db: Db): Promise<number> {
       bridgeTransactionLabels,
       factTransactions,
       factMonthlySummaries,
+      labelLedger,
       dimLabels,
       dimAccounts,
       dimCategories,
