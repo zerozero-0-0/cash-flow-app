@@ -72,13 +72,33 @@ async function findHolds(tx: Tx, payload: Payload): Promise<string[]> {
   return holds;
 }
 
-export async function ingest(db: Db, raw: unknown, now = new Date()): Promise<IngestResponse> {
-  const payloadSha256 = createHash("sha256").update(JSON.stringify(raw)).digest("hex");
+function parseBody(body: string): { payload: Payload } | { errors: string[] } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return { errors: ["JSONとして読めません"] };
+  }
   const parsed = payloadSchema.safeParse(raw);
+  if (parsed.success) return { payload: parsed.data };
+  const errors = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  const rest = errors.length - MAX_ERRORS;
+  return { errors: rest > 0 ? [...errors.slice(0, MAX_ERRORS), `ほか${rest}件`] : errors };
+}
+
+function parseStored(body: string): Payload {
+  return payloadSchema.parse(JSON.parse(body));
+}
+
+/** body は受信した本文そのもの */
+export async function ingest(db: Db, body: string, now = new Date()): Promise<IngestResponse> {
+  const bodySha256 = createHash("sha256").update(body).digest("hex");
+  const parsed = parseBody(body);
 
   return db.transaction(async (tx) => {
     await lock(tx);
-    const base = { payload: raw, payloadSha256 };
+    // textにはNUL文字そのものを保存できない。正しいJSONには現れないので置き換えてよい
+    const base = { body: body.replaceAll("\0", "\uFFFD"), bodySha256 };
     const reject = async (errors: string[]): Promise<IngestResponse> => {
       const result = { ...emptyResult("rejected"), errors };
       const [row] = await tx
@@ -88,19 +108,15 @@ export async function ingest(db: Db, raw: unknown, now = new Date()): Promise<In
       return { ...result, ingestion_id: row!.id, duplicate: false };
     };
 
-    if (!parsed.success) {
-      const errors = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
-      const rest = errors.length - MAX_ERRORS;
-      return reject(rest > 0 ? [...errors.slice(0, MAX_ERRORS), `ほか${rest}件`] : errors);
-    }
-    const payload = parsed.data;
+    if ("errors" in parsed) return reject(parsed.errors);
+    const { payload } = parsed;
 
     const [existing] = await tx
       .select()
       .from(ingestions)
       .where(and(eq(ingestions.exportId, payload.export_id), ne(ingestions.status, "rejected")));
     if (existing) {
-      if (existing.payloadSha256 !== payloadSha256) {
+      if (existing.bodySha256 !== bodySha256) {
         return reject(["同じ export_id で内容の違うデータを受信済みです"]);
       }
       const result = existing.result as IngestResult;
@@ -148,7 +164,7 @@ export async function approve(db: Db, id: number): Promise<IngestResult> {
   return db.transaction(async (tx) => {
     await lock(tx);
     const row = await readHeld(tx, id);
-    const payload = payloadSchema.parse(row.payload);
+    const payload = parseStored(row.body);
     const stale = await findStale(tx, payload);
     if (stale) throw new Error(stale);
     const applied = await applyPayload(tx, id, payload);
@@ -190,10 +206,10 @@ export async function rebuild(db: Db): Promise<number> {
       .orderBy(asc(ingestions.exportedAt));
     for (const { id } of ids) {
       const [row] = await tx
-        .select({ payload: ingestions.payload })
+        .select({ body: ingestions.body })
         .from(ingestions)
         .where(eq(ingestions.id, id));
-      await applyPayload(tx, id, payloadSchema.parse(row!.payload));
+      await applyPayload(tx, id, parseStored(row!.body));
     }
     return ids.length;
   });

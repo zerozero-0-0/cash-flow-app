@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 const NOW = new Date("2026-12-31T00:00:00Z");
-const send = (input: unknown) => ingest(ctx.db, input, NOW);
+const send = (input: unknown) => ingest(ctx.db, JSON.stringify(input), NOW);
 
 /** n回目の週次送信。書き出し日時とIDだけが進む */
 const week = (n: number, overrides: Partial<Payload> = {}) =>
@@ -117,6 +117,15 @@ describe("拒否", () => {
       { status: "rejected" },
     ]);
   });
+
+  it.each(["{ 壊れたJSON", "", "\0", '{"description":"\\u0000"}'])(
+    "読めない本文 %j も原本を残す",
+    async (body) => {
+      const result = await ingest(ctx.db, body, NOW);
+      expect(result.status).toBe("rejected");
+      expect(await rows(sql`select 1 from ingestions`)).toHaveLength(1);
+    },
+  );
 
   it("拒否されたあと、同じexport_idで直して送り直せる", async () => {
     expect((await send({ ...week(1), transactions: [] })).status).toBe("rejected");
