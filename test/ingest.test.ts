@@ -427,6 +427,29 @@ describe("確定した指定の保護", () => {
       expect(await labels()).toContain("架空鉄道A:旅行:confirmed");
     });
 
+    it("明細が残っていて台帳の行だけ消えたら、近くの新しい確定を引き継ぎとみなさない", async () => {
+      await send(week(1, { ...both, transactions: [a], labels: [trip(a)] }));
+      await send(week(2, { ...both, labels: [trip(b)] }));
+      expect(await labels()).toEqual(["架空鉄道A:旅行:confirmed", "架空鉄道B:旅行:confirmed"]);
+    });
+
+    it("対応する明細のない新しい行は、引き継ぎ先と認めない", async () => {
+      await send(week(1, { ...both, transactions: [a], labels: [trip(a)] }));
+      await send(week(2, { ...both, transactions: [], labels: [trip(b)] }));
+      expect(await rows(sql`select 1 from label_ledger`)).toHaveLength(2);
+    });
+
+    it("古い行の警告が多くても、除外が外れた警告を隠さない", async () => {
+      const excluded = label(a, {}, { excluded: true });
+      await send(week(1, { ...both, transactions: [a], labels: [excluded] }));
+      const orphans = Array.from({ length: 150 }, (_, i) =>
+        label({ ...b, amount: 1000 + i }, { 旅行: "auto" }),
+      );
+      const next = { ...both, transactions: [a2], labels: [...orphans, excluded] };
+      const { warnings } = await send(week(2, next));
+      expect(warnings.join()).toContain("除外の指定は引き継いでいません");
+    });
+
     it("除外が移っていなければ、保護を捨てない", async () => {
       await send(week(1, { ...both, transactions: [a], labels: [trip(a, true)] }));
       await send(week(2, { ...both, transactions: [a2], labels: [trip(a2)] }));

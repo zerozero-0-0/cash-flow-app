@@ -213,15 +213,15 @@ export function planLabels(
       ({ date }) => Math.abs(Date.parse(date) - Date.parse(entry.date)) <= MAX_DAYS_APART * DAY_MS,
     );
 
-  let unmatched = 0;
+  // 台帳は毎回全件届くため、古い行の分がたまる。件数の上限で大事な警告を隠さないよう最後に並べる
+  const unmatched: string[] = [];
   for (const [looseKey, entries] of Map.groupBy(moved, (e) => e.looseKey)) {
     const matches = matchByDate(entries, free.get(looseKey) ?? []);
     for (const entry of entries) {
       const match = matches.get(entry);
       const names = entry.labels.map((l) => l.name).filter((name) => !isRemovedNearby(entry, name));
       if (!match || (names.length === 0 && !entry.excluded)) {
-        unmatched += 1;
-        warnings.push(`台帳の明細が見つかりません（${describe(entry)}）`);
+        unmatched.push(`台帳の明細が見つかりません（${describe(entry)}）`);
         continue;
       }
       for (const name of names) {
@@ -238,5 +238,11 @@ export function planLabels(
   for (const name of new Set(assignments.map((a) => a.name))) {
     if (!defined.has(name)) warnings.push(`ラベル「${name}」が label_definitions にありません`);
   }
-  return { ledger, assignments, excludedIds, unmatched, warnings };
+  return {
+    ledger,
+    assignments,
+    excludedIds,
+    unmatched: unmatched.length,
+    warnings: [...warnings, ...unmatched],
+  };
 }
