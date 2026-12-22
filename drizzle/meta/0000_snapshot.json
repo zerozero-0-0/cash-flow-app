@@ -1,5 +1,5 @@
 {
-  "id": "56aad6e9-55a5-49a2-a730-0cec64642a9c",
+  "id": "9ca9f887-c614-45af-b6df-c7f4c06f07ae",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -639,14 +639,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "payload": {
-          "name": "payload",
-          "type": "jsonb",
+        "body": {
+          "name": "body",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "payload_sha256": {
-          "name": "payload_sha256",
+        "body_sha256": {
+          "name": "body_sha256",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -743,6 +743,10 @@
         "ingestions_range_check": {
           "name": "ingestions_range_check",
           "value": "\"ingestions\".\"range_from\" <= \"ingestions\".\"range_to\""
+        },
+        "ingestions_range_to_check": {
+          "name": "ingestions_range_to_check",
+          "value": "\"ingestions\".\"range_to\" <= (\"ingestions\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
         }
       },
       "isRLSEnabled": false

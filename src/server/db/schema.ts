@@ -19,15 +19,16 @@ import {
 const id = () => bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity();
 const yen = () => bigint({ mode: "number" }).notNull();
 
-/** 1行＝1回の受信。受信したJSONの原本で、ほかの表はここから作り直せる */
+/** 1行＝1回の受信。受信した本文の原本で、ほかの表はここから作り直せる */
 export const ingestions = pgTable(
   "ingestions",
   {
     id: id(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
     status: text({ enum: ["accepted", "held", "rejected"] }).notNull(),
-    payload: jsonb().notNull(),
-    payloadSha256: text("payload_sha256").notNull(),
+    // jsonbはキー順と重複キーを失い、NUL文字を含むと保存できないため、本文のまま残す
+    body: text().notNull(),
+    bodySha256: text("body_sha256").notNull(),
     result: jsonb().notNull(),
     // 以下は形式の検証に通った受信だけが持つ
     exportId: text("export_id"),
@@ -48,6 +49,11 @@ export const ingestions = pgTable(
       sql`${t.status} = 'rejected' or (${t.exportId} is not null and ${t.exportedAt} is not null and ${t.rangeFrom} is not null and ${t.rangeTo} is not null)`,
     ),
     check("ingestions_range_check", sql`${t.rangeFrom} <= ${t.rangeTo}`),
+    // 未来の日まで受信済みとみなすと、明細の欠けた月に気づけない
+    check(
+      "ingestions_range_to_check",
+      sql`${t.rangeTo} <= (${t.exportedAt} at time zone 'Asia/Tokyo')::date`,
+    ),
   ],
 );
 

@@ -14,16 +14,16 @@ afterAll(async () => {
   await ctx.close();
 });
 
-async function addIngestion(from: string, to: string) {
+async function addIngestion(from: string, to: string, status: "accepted" | "held" = "accepted") {
   const [row] = await ctx.db
     .insert(s.ingestions)
     .values({
-      status: "accepted",
-      payload: { n: 1 },
-      payloadSha256: "x",
+      status,
+      body: "{}",
+      bodySha256: "x",
       result: {},
       exportId: `${from}/${to}`,
-      exportedAt: new Date(),
+      exportedAt: new Date(`${to}T21:00:00+09:00`),
       rangeFrom: from,
       rangeTo: to,
     })
@@ -33,7 +33,7 @@ async function addIngestion(from: string, to: string) {
 
 async function addTransaction(
   ingestionId: number,
-  values: { date: string; amount: number; excluded?: boolean },
+  values: { date: string; amount: number; excluded?: boolean; type?: "expense" | "income" },
 ) {
   const [account] = await ctx.db
     .insert(s.dimAccounts)
@@ -74,16 +74,23 @@ const monthly = async () =>
     )
   ).rows;
 
-const summary = (ingestionId: number, month: string, amount: number) =>
+const summary = (
+  ingestionId: number,
+  month: string,
+  amount: number,
+  type: "expense" | "income" = "expense",
+) =>
   ctx.db
     .insert(s.factMonthlySummaries)
-    .values({ month, type: "expense", category: "食費", amount, ingestionId });
+    .values({ month, type, category: "食費", amount, ingestionId });
 
 describe("ingestions", () => {
   it("原本の変更と削除を拒む", async () => {
     await addIngestion("2026-12-01", "2026-12-20");
-    await expect(ctx.db.update(s.ingestions).set({ payload: {} })).rejects.toMatchObject({
-      cause: { message: expect.stringContaining("変更できません") },
+    await expect(
+      ctx.db.update(s.ingestions).set({ rangeFrom: "2026-11-01" }),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("以外は変更できません") },
     });
     await expect(ctx.db.delete(s.ingestions)).rejects.toMatchObject({
       cause: { message: expect.stringContaining("削除できません") },
@@ -93,6 +100,36 @@ describe("ingestions", () => {
 });
 
 describe("v_monthly_categories", () => {
+  it("保留中の受信は、受信済みの期間に数えない", async () => {
+    const id = await addIngestion("2026-12-01", "2026-12-20", "held");
+    await addTransaction(id, { date: "2026-12-10", amount: 300 });
+    expect(await monthly()).toEqual([{ month: "2026-12", amount: 300, source: "partial" }]);
+    await summary(id, "2026-12", 5000);
+    expect(await monthly()).toEqual([{ month: "2026-12", amount: 5000, source: "summary" }]);
+  });
+
+  it("最終受信日より後の月は月次集計を使う", async () => {
+    const id = await addIngestion("2026-11-01", "2026-11-20");
+    await summary(id, "2026-12", 5000);
+    expect(await monthly()).toEqual([{ month: "2026-12", amount: 5000, source: "summary" }]);
+  });
+
+  it("月次集計での代用は、支出と収入を別々に判定する", async () => {
+    const id = await addIngestion("2026-10-15", "2026-12-20");
+    await addTransaction(id, { date: "2026-10-25", amount: 300000, type: "income" });
+    await summary(id, "2026-10", 9000);
+    await summary(id, "2026-09", 280000, "income");
+    const { rows } = await ctx.db.execute(sql`
+      select month, type, amount::float8 as amount, source
+      from v_monthly_categories order by month, type
+    `);
+    expect(rows).toEqual([
+      { month: "2026-09", type: "income", amount: 280000, source: "summary" },
+      { month: "2026-10", type: "expense", amount: 9000, source: "summary" },
+      { month: "2026-10", type: "income", amount: 300000, source: "partial" },
+    ]);
+  });
+
   it("明細が揃った月は明細、揃わない月は月次集計を使う", async () => {
     const id = await addIngestion("2026-10-15", "2026-12-20");
     await addTransaction(id, { date: "2026-10-20", amount: 100 });
