@@ -1,0 +1,4 @@
+# インストール時のスクリプト実行は、必要なものだけ許可する
+allowBuilds:
+  # フックの設置は package.json の prepare で行う
+  lefthook: false
