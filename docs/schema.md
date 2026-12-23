@@ -14,6 +14,7 @@ erDiagram
   fact_transactions ||--o{ bridge_transaction_labels : "付いたラベル"
   dim_labels ||--o{ bridge_transaction_labels : "付けた明細"
   dim_labels |o--o{ dim_labels : "親子"
+  ingestions ||--o{ fact_monthly_summaries : "受信した集計"
   ingestions {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -59,6 +60,13 @@ erDiagram
     bigint transaction_id PK,FK
     bigint label_id PK,FK
     text status "auto / confirmed / needs_review"
+  }
+  fact_monthly_summaries {
+    text month PK "YYYY-MM"
+    text type PK "expense / income"
+    text category PK
+    bigint amount "円"
+    bigint ingestion_id FK
   }
 ```
 
@@ -145,6 +153,18 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。
 | `transaction_id` | どの明細か |
 | `label_id` | どのラベルか |
 | `status` | `auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち |
+
+### fact_monthly_summaries
+
+1行＝月×収支×カテゴリ。マネーフォワードMEが計算した金額で、明細が揃わない月の表示と検算に使う。
+
+| カラム | 意図 |
+|---|---|
+| `month` | 対象の月（`YYYY-MM`） |
+| `type` | 支出か収入か |
+| `category` | カテゴリ名。サブカテゴリがないため、`dim_categories`にはつながず文字で持つ |
+| `amount` | その月、そのカテゴリの合計（円） |
+| `ingestion_id` | どの受信で入った値か |
 
 ## ビュー
 
