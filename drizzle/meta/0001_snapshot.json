@@ -1,0 +1,138 @@
+{
+  "id": "cfb8f0b8-fa4d-4350-89d3-3e3e0129db5a",
+  "prevId": "a8fb02b5-959a-4e5f-893a-309b7e267576",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.ingestions": {
+      "name": "ingestions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "ingestions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body_sha256": {
+          "name": "body_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "export_id": {
+          "name": "export_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exported_at": {
+          "name": "exported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "range_from": {
+          "name": "range_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "range_to": {
+          "name": "range_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ingestions_export_id_key": {
+          "name": "ingestions_export_id_key",
+          "columns": [
+            {
+              "expression": "export_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"ingestions\".\"status\" <> 'rejected'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ingestions_status_check": {
+          "name": "ingestions_status_check",
+          "value": "\"ingestions\".\"status\" in ('accepted', 'held', 'rejected')"
+        },
+        "ingestions_metadata_check": {
+          "name": "ingestions_metadata_check",
+          "value": "\"ingestions\".\"status\" = 'rejected' or (\"ingestions\".\"export_id\" is not null and \"ingestions\".\"exported_at\" is not null and \"ingestions\".\"range_from\" is not null and \"ingestions\".\"range_to\" is not null)"
+        },
+        "ingestions_range_check": {
+          "name": "ingestions_range_check",
+          "value": "\"ingestions\".\"range_from\" <= \"ingestions\".\"range_to\""
+        },
+        "ingestions_range_to_check": {
+          "name": "ingestions_range_to_check",
+          "value": "\"ingestions\".\"range_to\" <= (\"ingestions\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
