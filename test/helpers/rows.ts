@@ -60,3 +60,11 @@ export async function addTransaction(
     .returning();
   return row!.id;
 }
+
+export async function addLabel(db: Db, name: string, parentId: number | null = null) {
+  const [row] = await db
+    .insert(s.dimLabels)
+    .values({ name, parentId, isDefined: true })
+    .returning();
+  return row!.id;
+}

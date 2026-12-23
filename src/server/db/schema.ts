@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -8,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -75,6 +77,25 @@ export const dimCategories = pgTable(
   (t) => [unique("dim_categories_key").on(t.category, t.subcategory)],
 );
 
+/** 1行＝1ラベル。正本はMuseの台帳にある */
+export const dimLabels = pgTable(
+  "dim_labels",
+  {
+    id: id(),
+    name: text().notNull(),
+    parentId: bigint("parent_id", { mode: "number" }).references((): AnyPgColumn => dimLabels.id, {
+      onDelete: "set null",
+    }),
+    /** Museのラベル一覧に載っているか。載っていないのに使われたラベルはfalse */
+    isDefined: boolean("is_defined").notNull(),
+  },
+  (t) => [
+    unique("dim_labels_name_key").on(t.name),
+    index("dim_labels_parent_id_idx").on(t.parentId),
+    check("dim_labels_parent_check", sql`${t.parentId} <> ${t.id}`),
+  ],
+);
+
 /** 1行＝1明細 */
 export const factTransactions = pgTable(
   "fact_transactions",
@@ -106,5 +127,28 @@ export const factTransactions = pgTable(
     index("fact_transactions_date_idx").on(t.date),
     check("fact_transactions_type_check", sql`${t.type} in ('expense', 'income')`),
     check("fact_transactions_seq_check", sql`${t.seq} >= 1`),
+  ],
+);
+
+/** 1行＝明細とラベルの組み合わせ1つ */
+export const bridgeTransactionLabels = pgTable(
+  "bridge_transaction_labels",
+  {
+    transactionId: bigint("transaction_id", { mode: "number" })
+      .notNull()
+      .references(() => factTransactions.id, { onDelete: "cascade" }),
+    labelId: bigint("label_id", { mode: "number" })
+      .notNull()
+      .references(() => dimLabels.id),
+    /** auto: Museが付けた / confirmed: 本人が確定した / needs_review: 確認待ち */
+    status: text({ enum: ["auto", "confirmed", "needs_review"] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.transactionId, t.labelId] }),
+    index("bridge_transaction_labels_label_id_idx").on(t.labelId),
+    check(
+      "bridge_transaction_labels_status_check",
+      sql`${t.status} in ('auto', 'confirmed', 'needs_review')`,
+    ),
   ],
 );
