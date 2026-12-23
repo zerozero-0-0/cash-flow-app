@@ -2,3 +2,5 @@
 allowBuilds:
   # フックの設置は package.json の prepare で行う
   lefthook: false
+  # プラットフォーム別のバイナリが依存として入るため、スクリプトは不要
+  esbuild: false

@@ -1,0 +1,43 @@
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { openTestDb } from "./helpers/db.ts";
+import { addIngestion } from "./helpers/rows.ts";
+
+let ctx: Awaited<ReturnType<typeof openTestDb>>;
+beforeAll(async () => {
+  ctx = await openTestDb();
+});
+beforeEach(async () => {
+  await ctx.reset();
+});
+afterAll(async () => {
+  await ctx.close();
+});
+
+const add = (status: "accepted" | "rejected") =>
+  addIngestion(ctx.db, "2026-12-01", "2026-12-20", { status });
+
+it("同じexport_idは、拒否されたものを除いて1件だけ保存できる", async () => {
+  await add("rejected");
+  await add("accepted");
+  await expect(add("accepted")).rejects.toMatchObject({
+    cause: { constraint: "ingestions_export_id_key" },
+  });
+});
+
+it("拒否した受信は、書き出し日時や期間がなくても保存できる", async () => {
+  const unknown = { exportId: null, exportedAt: null, rangeFrom: null, rangeTo: null };
+  const save = (status: "accepted" | "rejected") =>
+    addIngestion(ctx.db, "2026-12-01", "2026-12-20", { status, ...unknown });
+  await save("rejected");
+  await expect(save("accepted")).rejects.toMatchObject({
+    cause: { constraint: "ingestions_metadata_check" },
+  });
+});
+
+it("書き出した日より後の日付まで受信したことにはできない", async () => {
+  await expect(
+    addIngestion(ctx.db, "2026-12-01", "2026-12-21", {
+      exportedAt: new Date("2026-12-20T21:00:00+09:00"),
+    }),
+  ).rejects.toMatchObject({ cause: { constraint: "ingestions_range_to_check" } });
+});
