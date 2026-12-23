@@ -14,8 +14,13 @@
     "db:down": "docker compose -f compose.dev.yaml down",
     "prepare": "[ ! -e .git ] || lefthook install"
   },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "lefthook": "^2.3.3",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
