@@ -27,6 +27,7 @@
 
 - Node.jsがTypeScriptを直接実行する。`enum`やパラメータプロパティは使えず、importには`.ts`を付ける。
 - 受信JSONの形式を変えたら`docs/ingest-contract.md`も直す。互換性を壊すなら`schema_version`を上げる。
+- 表、カラム、ビューを変えたら`docs/schema.md`の図と説明も直す。
 - 設計判断を変えたら、ADRを書き換えず新しいADRを追加する。
 - コメントとコミットメッセージは日本語。コメントには理由だけを書く。
 
