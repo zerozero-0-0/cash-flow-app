@@ -1,0 +1,176 @@
+# DBの表とカラム
+
+DBの構造と、各カラムを置いた理由。型と制約の定義は[schema.ts](../src/server/db/schema.ts)にある。
+
+## 全体図
+
+`fact_`は出来事と金額、`dim_`は集計の切り口、`bridge_`は多対多の組み合わせを持つ表。
+
+```mermaid
+erDiagram
+  ingestions ||--o{ fact_transactions : "受信した明細"
+  dim_accounts ||--o{ fact_transactions : "口座"
+  dim_categories ||--o{ fact_transactions : "カテゴリ"
+  fact_transactions ||--o{ bridge_transaction_labels : "付いたラベル"
+  dim_labels ||--o{ bridge_transaction_labels : "付けた明細"
+  dim_labels |o--o{ dim_labels : "親子"
+  ingestions ||--o{ fact_monthly_summaries : "受信した集計"
+  ingestions {
+    bigint id PK
+    timestamptz received_at "サーバーが受け取った日時"
+    text status "accepted / held / rejected"
+    text body "届いた本文そのまま"
+    text body_sha256 "本文のハッシュ"
+    jsonb result "検証と取り込みの結果"
+    text export_id "送信1回ごとのID"
+    timestamptz exported_at "Museが書き出した日時"
+    date range_from "対象期間の初日"
+    date range_to "対象期間の末日"
+  }
+  fact_transactions {
+    bigint id PK
+    bigint ingestion_id FK
+    text content_hash "内容のハッシュ"
+    integer seq "同じ内容の中での連番"
+    date date "利用日"
+    bigint account_id FK
+    bigint category_id FK
+    text description "摘要"
+    bigint amount "円"
+    text type "expense / income"
+    boolean excluded "集計から外すか"
+  }
+  dim_accounts {
+    bigint id PK
+    text institution_name "金融機関名"
+    text name "口座名"
+  }
+  dim_categories {
+    bigint id PK
+    text category "食費など"
+    text subcategory "食料品など"
+  }
+  dim_labels {
+    bigint id PK
+    text name "旅行、京都旅行など"
+    bigint parent_id FK "親ラベル"
+    boolean is_defined "一覧に載っているか"
+  }
+  bridge_transaction_labels {
+    bigint transaction_id PK,FK
+    bigint label_id PK,FK
+    text status "auto / confirmed / needs_review"
+  }
+  fact_monthly_summaries {
+    text month PK "YYYY-MM"
+    text type PK "expense / income"
+    text category PK
+    bigint amount "円"
+    bigint ingestion_id FK
+  }
+```
+
+PKは行を1つに決める列、FKはほかの表の行を指す列。
+
+## 表
+
+### ingestions
+
+1行＝1回の受信。Museから届いた本文の原本で、ほかの表はすべてここから作り直せる。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `received_at` | サーバーが受け取った日時。受信が止まっていないかを見る |
+| `status` | 検証の結果。`accepted`は採用、`held`は人の承認待ち、`rejected`は拒否 |
+| `body` | 届いたJSONの本文。集計を間違えても、ここからやり直せる |
+| `body_sha256` | 本文のハッシュ。同じ`export_id`が再び届いたとき、内容も同じかを見分ける |
+| `result` | エラー、保留の理由、警告、件数。Museへの返事と画面の警告に使う |
+| `export_id` | 送信1回ごとにMuseが付けるID。拒否以外で重複を禁じ、二重に取り込まない |
+| `exported_at` | Museがデータを書き出した日時。古いデータで新しいデータを上書きしないために比べる |
+| `range_from` | 届いた明細の対象期間の初日 |
+| `range_to` | 対象期間の末日。この期間の明細を丸ごと入れ替える |
+
+`export_id`以降の4列は、形式が壊れた受信からは読み取れないため、`rejected`のときだけ空にできる。
+
+### fact_transactions
+
+1行＝1明細。集計で足し算する金額を持つ、中心の表。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号。取り込み直すと変わる |
+| `ingestion_id` | どの受信で入った明細か |
+| `content_hash` | 日付、金融機関、口座、摘要、金額、種別から作るハッシュ。MEの明細にIDがないため、代わりに使う |
+| `seq` | 内容がまったく同じ明細の中での連番（1から）。同じ日に同じ店で同額を2回使った場合を区別する |
+| `date` | MEに載っている明細の日付 |
+| `account_id` | どの口座か |
+| `category_id` | どのカテゴリか |
+| `description` | 店名など。明細ごとに違い、分けても得がないため、この表に直接持つ |
+| `amount` | 円の整数。支出も正の数で持つ |
+| `type` | お金の向き。`expense`は支出、`income`は収入 |
+| `excluded` | 二重計上などで集計から外す明細か |
+
+`content_hash`と`seq`の組は重複できない。
+
+### dim_accounts
+
+1行＝1口座。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `institution_name` | 銀行やカード会社の名前 |
+| `name` | 口座の名前。金融機関名との組で重複を禁じる |
+
+### dim_categories
+
+1行＝カテゴリとサブカテゴリの組み合わせ1つ。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `category` | MEの大分類。円グラフの1切れになる |
+| `subcategory` | MEの中分類。大分類をクリックしたときの内訳に使う |
+
+### dim_labels
+
+1行＝1ラベル（`extra_label`）。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `name` | ラベルの名前。重複できない |
+| `parent_id` | 親ラベルの`id`。「京都旅行」の親は「旅行」。最上位なら空 |
+| `is_defined` | Museのラベル一覧に載っているか。`false`は、一覧にないのに明細で使われたラベル |
+
+### bridge_transaction_labels
+
+1行＝「この明細に、このラベル」の組み合わせ1つ。明細とラベルは多対多なので、間に置く。
+
+| カラム | 意図 |
+|---|---|
+| `transaction_id` | どの明細か |
+| `label_id` | どのラベルか |
+| `status` | `auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち |
+
+### fact_monthly_summaries
+
+1行＝月×収支×カテゴリ。マネーフォワードMEが計算した金額で、明細が揃わない月の表示と検算に使う。
+
+| カラム | 意図 |
+|---|---|
+| `month` | 対象の月（`YYYY-MM`） |
+| `type` | 支出か収入か |
+| `category` | カテゴリ名。サブカテゴリがないため、`dim_categories`にはつながず文字で持つ |
+| `amount` | その月、そのカテゴリの合計（円） |
+| `ingestion_id` | どの受信で入った値か |
+
+## ビュー
+
+データは持たず、読むたびに上の表から計算する。
+
+| ビュー | 内容 |
+|---|---|
+| `v_transactions` | 明細に口座とカテゴリの名前を付け、`excluded`の明細を抜いたもの。明細からの集計はここから始める |
+| `v_label_tree` | ラベルと、その全子孫（自分を含む）の組。「旅行」で「京都旅行」の明細も集めるために使う |
