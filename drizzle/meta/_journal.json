@@ -15,6 +15,13 @@
       "when": 1798032826592,
       "tag": "0001_protect_ingestions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798032829050,
+      "tag": "0002_transactions",
+      "breakpoints": true
     }
   ]
 }
