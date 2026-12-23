@@ -6,7 +6,7 @@ export function connect(connectionString: string) {
   // 待機中の接続が切れたときにプロセスごと落ちるのを防ぐ
   // 接続先などが入りうるため、エラーの文言は出さずコードだけを残す
   pool.on("error", (error: Error & { code?: string }) =>
-    console.error("PostgreSQLの接続が切れました", error.code),
+    console.error("PostgreSQLの接続が切れました", error.code ?? "コードなし"),
   );
   return { db: drizzle(pool), close: () => pool.end() };
 }
