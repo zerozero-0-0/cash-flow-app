@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { connect, runMigrations } from "../../src/server/db/client.ts";
+import { requireEnv } from "../../src/server/env.ts";
 
-const BASE_URL =
-  process.env.DATABASE_URL ?? "postgres://cashflow:cashflow@127.0.0.1:55432/cashflow";
+const BASE_URL = requireEnv("DATABASE_URL");
 const TEST_DB = "cashflow_test";
 
 /** シードを入れた開発用DBを壊さないよう、テスト専用のDBを使う */
