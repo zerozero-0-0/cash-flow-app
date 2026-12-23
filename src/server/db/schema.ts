@@ -152,3 +152,22 @@ export const bridgeTransactionLabels = pgTable(
     ),
   ],
 );
+
+/** 1行＝月×収支×カテゴリ。MEの集計値で、明細が揃わない月の表示と検証に使う */
+export const factMonthlySummaries = pgTable(
+  "fact_monthly_summaries",
+  {
+    month: text().notNull(),
+    type: text({ enum: ["expense", "income"] }).notNull(),
+    category: text().notNull(),
+    amount: yen(),
+    ingestionId: bigint("ingestion_id", { mode: "number" })
+      .notNull()
+      .references(() => ingestions.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.month, t.type, t.category] }),
+    check("fact_monthly_summaries_month_check", sql`${t.month} ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
+    check("fact_monthly_summaries_type_check", sql`${t.type} in ('expense', 'income')`),
+  ],
+);
