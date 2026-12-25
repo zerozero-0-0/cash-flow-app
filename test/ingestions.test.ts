@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import * as s from "../src/server/db/schema.ts";
 import { openTestDb } from "./helpers/db.ts";
 import { addIngestion } from "./helpers/rows.ts";
 
@@ -40,4 +41,22 @@ it("書き出した日より後の日付まで受信したことにはできな�
       exportedAt: new Date("2026-12-20T21:00:00+09:00"),
     }),
   ).rejects.toMatchObject({ cause: { constraint: "ingestions_range_to_check" } });
+});
+
+it("原本の変更と削除を拒み、状態と結果の記録だけを許す", async () => {
+  await addIngestion(ctx.db, "2026-12-01", "2026-12-20");
+  await expect(ctx.db.update(s.ingestions).set({ body: "[]" })).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("以外は変更できません") },
+  });
+  await expect(ctx.db.delete(s.ingestions)).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("削除できません") },
+  });
+  await ctx.db.update(s.ingestions).set({ status: "held", result: { ok: true } });
+});
+
+it("採用済みの受信があっても、期間の重なる次の受信を追加できる", async () => {
+  await addIngestion(ctx.db, "2026-10-01", "2026-12-20");
+  await addIngestion(ctx.db, "2026-10-01", "2026-12-27");
+  const rows = await ctx.db.select({ status: s.ingestions.status }).from(s.ingestions);
+  expect(rows).toEqual([{ status: "accepted" }, { status: "accepted" }]);
 });
