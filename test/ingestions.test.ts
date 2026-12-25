@@ -53,3 +53,10 @@ it("原本の変更と削除を拒み、状態と結果の記録だけを許す"
   });
   await ctx.db.update(s.ingestions).set({ status: "held", result: { ok: true } });
 });
+
+it("採用済みの受信があっても、期間の重なる次の受信を追加できる", async () => {
+  await addIngestion(ctx.db, "2026-10-01", "2026-12-20");
+  await addIngestion(ctx.db, "2026-10-01", "2026-12-27");
+  const rows = await ctx.db.select({ status: s.ingestions.status }).from(s.ingestions);
+  expect(rows).toEqual([{ status: "accepted" }, { status: "accepted" }]);
+});
