@@ -16,7 +16,7 @@ CREATE TABLE "fact_transactions" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "fact_transactions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"ingestion_id" bigint NOT NULL,
 	"content_hash" text NOT NULL,
-	"seq" integer NOT NULL,
+	"occurrence_no" integer NOT NULL,
 	"date" date NOT NULL,
 	"account_id" bigint NOT NULL,
 	"category_id" bigint NOT NULL,
@@ -24,9 +24,9 @@ CREATE TABLE "fact_transactions" (
 	"amount" bigint NOT NULL,
 	"type" text NOT NULL,
 	"excluded" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "fact_transactions_key" UNIQUE("content_hash","seq"),
+	CONSTRAINT "fact_transactions_key" UNIQUE("content_hash","occurrence_no"),
 	CONSTRAINT "fact_transactions_type_check" CHECK ("fact_transactions"."type" in ('expense', 'income')),
-	CONSTRAINT "fact_transactions_seq_check" CHECK ("fact_transactions"."seq" >= 1)
+	CONSTRAINT "fact_transactions_occurrence_no_check" CHECK ("fact_transactions"."occurrence_no" >= 1)
 );
 --> statement-breakpoint
 ALTER TABLE "fact_transactions" ADD CONSTRAINT "fact_transactions_ingestion_id_ingestions_id_fk" FOREIGN KEY ("ingestion_id") REFERENCES "public"."ingestions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
