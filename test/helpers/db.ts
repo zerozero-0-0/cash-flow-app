@@ -1,0 +1,31 @@
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
+import { connect, runMigrations } from "../../src/server/db/client.ts";
+import { requireEnv } from "../../src/server/env.ts";
+
+const BASE_URL = requireEnv("DATABASE_URL");
+const TEST_DB = "cashflow_test";
+
+/** シードを入れた開発用DBを壊さないよう、テスト専用のDBを使う */
+export async function openTestDb() {
+  const admin = new Client({ connectionString: BASE_URL });
+  await admin.connect();
+  try {
+    const found = await admin.query("select 1 from pg_database where datname = $1", [TEST_DB]);
+    if (found.rowCount === 0) await admin.query(`create database ${TEST_DB}`);
+  } finally {
+    await admin.end();
+  }
+
+  const url = new URL(BASE_URL);
+  url.pathname = `/${TEST_DB}`;
+  const connection = connect(url.href);
+  await runMigrations(connection.db);
+  return {
+    ...connection,
+    reset: () =>
+      connection.db.execute(sql`
+        truncate ingestions restart identity
+      `),
+  };
+}

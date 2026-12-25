@@ -1,4 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 export function connect(connectionString: string) {
@@ -9,4 +11,12 @@ export function connect(connectionString: string) {
     console.error("PostgreSQLの接続が切れました", error.code ?? "コードなし"),
   );
   return { db: drizzle(pool), close: () => pool.end() };
+}
+
+export type Db = ReturnType<typeof connect>["db"];
+
+export async function runMigrations(db: Db) {
+  await migrate(db, {
+    migrationsFolder: fileURLToPath(new URL("../../../drizzle", import.meta.url)),
+  });
 }
