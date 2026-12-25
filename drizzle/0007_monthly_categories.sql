@@ -1,6 +1,6 @@
 -- 月×収支×カテゴリの金額。source は次のいずれか
 --   detail : 月の全日程の明細を受信済み（最終受信日を含む月は、その日まで）
---   summary: 明細が揃わないため、MEの月次集計で代用。除外の指定は反映されない
+--   summary: 明細が揃わないため、MFの月次集計で代用。除外の指定は反映されない
 --   partial: 明細が揃わず、月次集計もない
 CREATE VIEW v_monthly_categories AS
 WITH covered AS (
