@@ -51,7 +51,7 @@ export async function addTransaction(
     .values({
       ingestionId,
       contentHash: `${values.date}-${values.amount}`,
-      seq: 1,
+      occurrenceNo: 1,
       accountId: account!.id,
       categoryId: category!.id,
       description: "架空ストア",
