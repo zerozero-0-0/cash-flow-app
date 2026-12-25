@@ -104,10 +104,14 @@ export const factTransactions = pgTable(
     ingestionId: bigint("ingestion_id", { mode: "number" })
       .notNull()
       .references(() => ingestions.id),
-    // MEの明細にはIDがないため、内容（日付、金融機関、口座、摘要、金額、種別）のハッシュと、
-    // 同じ内容の中での連番で識別する。カテゴリは後から直されるので含めない
+    // MFの明細にはIDがないため、content_hashとoccurrence_noの組で1件を特定する。
+    // 例: 同じ日に同じ店で500円を2回払うと、内容がまったく同じ明細が2件届く。
+    //   1件目は (abc…, 1)、2件目は (abc…, 2) になる。
+    // occurrence_noがないと、2件目は1件目の重複とみなされて保存できない
+    /** 日付、金融機関、口座、摘要、金額、種別のハッシュ。カテゴリは後から直されるので含めない */
     contentHash: text("content_hash").notNull(),
-    seq: integer().notNull(),
+    /** 内容がまったく同じ明細の中で何件目か。ほとんどの明細は1 */
+    occurrenceNo: integer("occurrence_no").notNull(),
     date: date().notNull(),
     accountId: bigint("account_id", { mode: "number" })
       .notNull()
@@ -123,10 +127,10 @@ export const factTransactions = pgTable(
     excluded: boolean().notNull().default(false),
   },
   (t) => [
-    unique("fact_transactions_key").on(t.contentHash, t.seq),
+    unique("fact_transactions_key").on(t.contentHash, t.occurrenceNo),
     index("fact_transactions_date_idx").on(t.date),
     check("fact_transactions_type_check", sql`${t.type} in ('expense', 'income')`),
-    check("fact_transactions_seq_check", sql`${t.seq} >= 1`),
+    check("fact_transactions_occurrence_no_check", sql`${t.occurrenceNo} >= 1`),
   ],
 );
 
@@ -153,7 +157,7 @@ export const bridgeTransactionLabels = pgTable(
   ],
 );
 
-/** 1行＝月×収支×カテゴリ。MEの集計値で、明細が揃わない月の表示と検証に使う */
+/** 1行＝月×収支×カテゴリ。MFの集計値で、明細が揃わない月の表示と検証に使う */
 export const factMonthlySummaries = pgTable(
   "fact_monthly_summaries",
   {

@@ -392,8 +392,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "seq": {
-          "name": "seq",
+        "occurrence_no": {
+          "name": "occurrence_no",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
@@ -506,7 +506,7 @@
           "name": "fact_transactions_key",
           "columns": [
             "content_hash",
-            "seq"
+            "occurrence_no"
           ],
           "nullsNotDistinct": false
         }
@@ -517,9 +517,9 @@
           "name": "fact_transactions_type_check",
           "value": "\"fact_transactions\".\"type\" in ('expense', 'income')"
         },
-        "fact_transactions_seq_check": {
-          "name": "fact_transactions_seq_check",
-          "value": "\"fact_transactions\".\"seq\" >= 1"
+        "fact_transactions_occurrence_no_check": {
+          "name": "fact_transactions_occurrence_no_check",
+          "value": "\"fact_transactions\".\"occurrence_no\" >= 1"
         }
       },
       "isRLSEnabled": false
