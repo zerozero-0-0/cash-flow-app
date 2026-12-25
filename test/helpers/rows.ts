@@ -15,6 +15,7 @@ export async function addIngestion(
       bodySha256: "x",
       result: {},
       exportId: `${from}/${to}`,
+      // 期間の末日の21時（日本時間）に書き出した想定。その日のうちなら何時でもよい
       exportedAt: new Date(`${to}T21:00:00+09:00`),
       rangeFrom: from,
       rangeTo: to,
