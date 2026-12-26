@@ -24,3 +24,40 @@ export async function addIngestion(
     .returning();
   return row!.id;
 }
+
+export async function addTransaction(
+  db: Db,
+  ingestionId: number,
+  values: { date: string; amount: number } & Partial<typeof s.factTransactions.$inferInsert>,
+) {
+  const [account] = await db
+    .insert(s.dimAccounts)
+    .values({ institutionName: "みどり銀行", name: "普通" })
+    .onConflictDoUpdate({
+      target: [s.dimAccounts.institutionName, s.dimAccounts.name],
+      set: { name: "普通" },
+    })
+    .returning();
+  const [category] = await db
+    .insert(s.dimCategories)
+    .values({ category: "食費", subcategory: "食料品" })
+    .onConflictDoUpdate({
+      target: [s.dimCategories.category, s.dimCategories.subcategory],
+      set: { category: "食費" },
+    })
+    .returning();
+  const [row] = await db
+    .insert(s.factTransactions)
+    .values({
+      ingestionId,
+      contentHash: `${values.date}-${values.amount}`,
+      occurrenceNo: 1,
+      accountId: account!.id,
+      categoryId: category!.id,
+      description: "架空ストア",
+      type: "expense",
+      ...values,
+    })
+    .returning();
+  return row!.id;
+}

@@ -1,16 +1,21 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   date,
+  index,
+  integer,
   jsonb,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 const id = () => bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity();
+const yen = () => bigint({ mode: "number" }).notNull();
 
 /** 1行＝1回の受信。受信した本文の原本で、ほかの表はここから作り直せる */
 export const ingestions = pgTable(
@@ -45,5 +50,65 @@ export const ingestions = pgTable(
       "ingestions_range_to_check",
       sql`${t.rangeTo} <= (${t.exportedAt} at time zone 'Asia/Tokyo')::date`,
     ),
+  ],
+);
+
+/** 1行＝1口座 */
+export const dimAccounts = pgTable(
+  "dim_accounts",
+  {
+    id: id(),
+    institutionName: text("institution_name").notNull(),
+    name: text().notNull(),
+  },
+  (t) => [unique("dim_accounts_key").on(t.institutionName, t.name)],
+);
+
+/** 1行＝カテゴリとサブカテゴリの組み合わせ1つ */
+export const dimCategories = pgTable(
+  "dim_categories",
+  {
+    id: id(),
+    category: text().notNull(),
+    subcategory: text().notNull(),
+  },
+  (t) => [unique("dim_categories_key").on(t.category, t.subcategory)],
+);
+
+/** 1行＝1明細 */
+export const factTransactions = pgTable(
+  "fact_transactions",
+  {
+    id: id(),
+    ingestionId: bigint("ingestion_id", { mode: "number" })
+      .notNull()
+      .references(() => ingestions.id),
+    // MFの明細にはIDがないため、content_hashとoccurrence_noの組で1件を特定する。
+    // 例: 同じ日に同じ店で500円を2回払うと、内容がまったく同じ明細が2件届く。
+    //   1件目は (abc…, 1)、2件目は (abc…, 2) になる。
+    // occurrence_noがないと、2件目は1件目の重複とみなされて保存できない
+    /** 日付、金融機関、口座、摘要、金額、種別のハッシュ。カテゴリは後から直されるので含めない */
+    contentHash: text("content_hash").notNull(),
+    /** 内容がまったく同じ明細の中で何件目か。ほとんどの明細は1 */
+    occurrenceNo: integer("occurrence_no").notNull(),
+    date: date().notNull(),
+    accountId: bigint("account_id", { mode: "number" })
+      .notNull()
+      .references(() => dimAccounts.id),
+    categoryId: bigint("category_id", { mode: "number" })
+      .notNull()
+      .references(() => dimCategories.id),
+    description: text().notNull(),
+    /** 支出も正の数で持ち、向きはtypeで表す */
+    amount: yen(),
+    type: text({ enum: ["expense", "income"] }).notNull(),
+    /** 二重計上などで集計から外す明細 */
+    excluded: boolean().notNull().default(false),
+  },
+  (t) => [
+    unique("fact_transactions_key").on(t.contentHash, t.occurrenceNo),
+    index("fact_transactions_date_idx").on(t.date),
+    check("fact_transactions_type_check", sql`${t.type} in ('expense', 'income')`),
+    check("fact_transactions_occurrence_no_check", sql`${t.occurrenceNo} >= 1`),
   ],
 );
