@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/server/**"
+  - "src/shared/**"
   - "drizzle/**"
   - "test/**"
 ---
