@@ -175,3 +175,21 @@ export const factMonthlySummaries = pgTable(
     check("fact_monthly_summaries_type_check", sql`${t.type} in ('expense', 'income')`),
   ],
 );
+
+/** 1行＝1回分の分析文 */
+export const analyses = pgTable(
+  "analyses",
+  {
+    id: id(),
+    ingestionId: bigint("ingestion_id", { mode: "number" })
+      .notNull()
+      .references(() => ingestions.id),
+    periodFrom: date("period_from").notNull(),
+    periodTo: date("period_to").notNull(),
+    markdown: text().notNull(),
+  },
+  (t) => [
+    unique("analyses_ingestion_id_key").on(t.ingestionId),
+    check("analyses_period_check", sql`${t.periodFrom} <= ${t.periodTo}`),
+  ],
+);

@@ -17,6 +17,7 @@ erDiagram
   dim_labels ||--o{ bridge_transaction_labels : "付けた明細"
   dim_labels |o--o{ dim_labels : "親子"
   ingestions ||--o{ fact_monthly_summaries : "受信した集計"
+  ingestions ||--o| analyses : "受信した分析文"
   ingestions {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -69,6 +70,13 @@ erDiagram
     text category PK
     bigint amount "円"
     bigint ingestion_id FK
+  }
+  analyses {
+    bigint id PK
+    bigint ingestion_id FK
+    date period_from "分析対象の初日"
+    date period_to "分析対象の末日"
+    text markdown "Museが書いた文章"
   }
 ```
 
@@ -169,6 +177,18 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `category` | カテゴリ名。サブカテゴリがないため、`dim_categories`にはつながず文字で持つ |
 | `amount` | その月、そのカテゴリの合計（円） |
 | `ingestion_id` | どの受信で入った値か |
+
+### analyses
+
+1行＝1回分の分析文。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `ingestion_id` | どの受信に付いてきたか。1回の受信につき1件まで |
+| `period_from` | 分析の対象期間の初日 |
+| `period_to` | 分析の対象期間の末日 |
+| `markdown` | Museが書いた文章。数字の正しさは保証されないため、AIが書いたことを画面に示す |
 
 ## ビュー
 
