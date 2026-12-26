@@ -69,3 +69,12 @@ export async function addLabel(db: Db, name: string, parentId: number | null = n
     .returning();
   return row!.id;
 }
+
+export const addSummary = (
+  db: Db,
+  ingestionId: number,
+  month: string,
+  amount: number,
+  type: "expense" | "income" = "expense",
+) =>
+  db.insert(s.factMonthlySummaries).values({ month, type, category: "食費", amount, ingestionId });
