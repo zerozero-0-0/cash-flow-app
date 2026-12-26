@@ -13,6 +13,9 @@ erDiagram
   ingestions ||--o{ fact_transactions : "受信した明細"
   dim_accounts ||--o{ fact_transactions : "口座"
   dim_categories ||--o{ fact_transactions : "カテゴリ"
+  fact_transactions ||--o{ bridge_transaction_labels : "付いたラベル"
+  dim_labels ||--o{ bridge_transaction_labels : "付けた明細"
+  dim_labels |o--o{ dim_labels : "親子"
   ingestions {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -47,6 +50,17 @@ erDiagram
     bigint id PK
     text category "食費など"
     text subcategory "食料品など"
+  }
+  dim_labels {
+    bigint id PK
+    text name "旅行、京都旅行など"
+    bigint parent_id FK "親ラベル"
+    boolean is_defined "一覧に載っているか"
+  }
+  bridge_transaction_labels {
+    bigint transaction_id PK,FK
+    bigint label_id PK,FK
+    text status "auto / confirmed / needs_review"
   }
 ```
 
@@ -114,6 +128,27 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `id` | DB内で行を指すための番号 |
 | `category` | MFの大分類。円グラフの1切れになる |
 | `subcategory` | MFの中分類。大分類をクリックしたときの内訳に使う |
+
+### dim_labels
+
+1行＝1ラベル（`extra_label`）。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `name` | ラベルの名前。重複できない |
+| `parent_id` | 親ラベルの`id`。「京都旅行」の親は「旅行」。最上位なら空 |
+| `is_defined` | Museのラベル一覧に載っているか。`false`は、一覧にないのに明細で使われたラベル |
+
+### bridge_transaction_labels
+
+1行＝「この明細に、このラベル」の組み合わせ1つ。明細とラベルは多対多なので、間に置く。
+
+| カラム | 意図 |
+|---|---|
+| `transaction_id` | どの明細か |
+| `label_id` | どのラベルか |
+| `status` | `auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち |
 
 ## ビュー
 
