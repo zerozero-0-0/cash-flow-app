@@ -1,35 +1,40 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { openTestDb } from "./helpers/db.ts";
-import { addIngestion, addTransaction } from "./helpers/rows.ts";
+import { addRawExport, addTransaction } from "./helpers/rows.ts";
 
-let ctx: Awaited<ReturnType<typeof openTestDb>>;
+let testDb: Awaited<ReturnType<typeof openTestDb>>;
 beforeAll(async () => {
-  ctx = await openTestDb();
+  testDb = await openTestDb();
 });
 beforeEach(async () => {
-  await ctx.reset();
+  await testDb.reset();
 });
 afterAll(async () => {
-  await ctx.close();
+  await testDb.close();
 });
 
 it("同じ内容の明細は、何件目かが違うときだけ複数保存できる", async () => {
-  const id = await addIngestion(ctx.db, "2026-12-01", "2026-12-20");
+  const rawExportId = await addRawExport(testDb.db, "2026-12-01", "2026-12-20");
   const add = (occurrenceNo: number) =>
-    addTransaction(ctx.db, id, { date: "2026-12-10", amount: 500, occurrenceNo });
+    addTransaction(testDb.db, rawExportId, { date: "2026-12-10", amount: 500, occurrenceNo });
   await add(1);
   await add(2);
-  await expect(add(2)).rejects.toMatchObject({ cause: { constraint: "fact_transactions_key" } });
+  await expect(add(2)).rejects.toMatchObject({ cause: { constraint: "transactions_content_key" } });
 });
 
-it("v_transactionsは口座とカテゴリの名前を付け、除外した明細を含まない", async () => {
-  const id = await addIngestion(ctx.db, "2026-12-01", "2026-12-20");
-  await addTransaction(ctx.db, id, { date: "2026-12-01", amount: 100 });
-  await addTransaction(ctx.db, id, { date: "2026-12-02", amount: 500, excluded: true });
-  const { rows } = await ctx.db.execute(
-    sql`select month, amount::int, category, subcategory, institution_name, account_name from v_transactions`,
-  );
+it("included_transactionsは口座とカテゴリの名前を付け、除外した明細を含まない", async () => {
+  const rawExportId = await addRawExport(testDb.db, "2026-12-01", "2026-12-20");
+  await addTransaction(testDb.db, rawExportId, { date: "2026-12-01", amount: 100 });
+  await addTransaction(testDb.db, rawExportId, {
+    date: "2026-12-02",
+    amount: 500,
+    isExcluded: true,
+  });
+  const { rows } = await testDb.db.execute(sql`
+    select month, amount::int, category, subcategory, institution_name, account_name
+    from included_transactions
+  `);
   expect(rows).toEqual([
     {
       month: "2026-12",

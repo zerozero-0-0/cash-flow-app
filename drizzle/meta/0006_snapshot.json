@@ -1,98 +1,11 @@
 {
-  "id": "fa5cdef1-6efd-4b86-994c-8f8a0d6dee61",
-  "prevId": "c13cfe22-2b28-4a3d-9519-f81eac724a68",
+  "id": "589605c3-ce5c-42d7-9b0c-427343c511d3",
+  "prevId": "9f600199-ff89-45d6-868d-6f7c69014075",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.bridge_transaction_labels": {
-      "name": "bridge_transaction_labels",
-      "schema": "",
-      "columns": {
-        "transaction_id": {
-          "name": "transaction_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label_id": {
-          "name": "label_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "bridge_transaction_labels_label_id_idx": {
-          "name": "bridge_transaction_labels_label_id_idx",
-          "columns": [
-            {
-              "expression": "label_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bridge_transaction_labels_transaction_id_fact_transactions_id_fk": {
-          "name": "bridge_transaction_labels_transaction_id_fact_transactions_id_fk",
-          "tableFrom": "bridge_transaction_labels",
-          "tableTo": "fact_transactions",
-          "columnsFrom": [
-            "transaction_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "bridge_transaction_labels_label_id_dim_labels_id_fk": {
-          "name": "bridge_transaction_labels_label_id_dim_labels_id_fk",
-          "tableFrom": "bridge_transaction_labels",
-          "tableTo": "dim_labels",
-          "columnsFrom": [
-            "label_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "bridge_transaction_labels_transaction_id_label_id_pk": {
-          "name": "bridge_transaction_labels_transaction_id_label_id_pk",
-          "columns": [
-            "transaction_id",
-            "label_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bridge_transaction_labels_status_check": {
-          "name": "bridge_transaction_labels_status_check",
-          "value": "\"bridge_transaction_labels\".\"status\" in ('auto', 'confirmed', 'needs_review')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.dim_accounts": {
-      "name": "dim_accounts",
+    "public.accounts": {
+      "name": "accounts",
       "schema": "",
       "columns": {
         "id": {
@@ -101,15 +14,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
-            "name": "dim_accounts_id_seq",
-            "schema": "public",
+            "name": "accounts_id_seq",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "institution_name": {
@@ -129,21 +42,21 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "dim_accounts_key": {
-          "name": "dim_accounts_key",
-          "nullsNotDistinct": false,
+        "accounts_name_key": {
+          "name": "accounts_name_key",
           "columns": [
             "institution_name",
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.dim_categories": {
-      "name": "dim_categories",
+    "public.categories": {
+      "name": "categories",
       "schema": "",
       "columns": {
         "id": {
@@ -152,15 +65,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
-            "name": "dim_categories_id_seq",
-            "schema": "public",
+            "name": "categories_id_seq",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "category": {
@@ -180,21 +93,21 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "dim_categories_key": {
-          "name": "dim_categories_key",
-          "nullsNotDistinct": false,
+        "categories_name_key": {
+          "name": "categories_name_key",
           "columns": [
             "category",
             "subcategory"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.dim_labels": {
-      "name": "dim_labels",
+    "public.events": {
+      "name": "events",
       "schema": "",
       "columns": {
         "id": {
@@ -203,15 +116,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
-            "name": "dim_labels_id_seq",
-            "schema": "public",
+            "name": "events_id_seq",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -220,312 +133,31 @@
           "primaryKey": false,
           "notNull": true
         },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_defined": {
-          "name": "is_defined",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "dim_labels_parent_id_idx": {
-          "name": "dim_labels_parent_id_idx",
-          "columns": [
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "dim_labels_parent_id_dim_labels_id_fk": {
-          "name": "dim_labels_parent_id_dim_labels_id_fk",
-          "tableFrom": "dim_labels",
-          "tableTo": "dim_labels",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "dim_labels_name_key": {
-          "name": "dim_labels_name_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "dim_labels_parent_check": {
-          "name": "dim_labels_parent_check",
-          "value": "\"dim_labels\".\"parent_id\" <> \"dim_labels\".\"id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fact_monthly_summaries": {
-      "name": "fact_monthly_summaries",
-      "schema": "",
-      "columns": {
-        "month": {
-          "name": "month",
+        "kind": {
+          "name": "kind",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ingestion_id": {
-          "name": "ingestion_id",
-          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "fact_monthly_summaries_ingestion_id_ingestions_id_fk": {
-          "name": "fact_monthly_summaries_ingestion_id_ingestions_id_fk",
-          "tableFrom": "fact_monthly_summaries",
-          "tableTo": "ingestions",
-          "columnsFrom": [
-            "ingestion_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "fact_monthly_summaries_month_type_category_pk": {
-          "name": "fact_monthly_summaries_month_type_category_pk",
-          "columns": [
-            "month",
-            "type",
-            "category"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fact_monthly_summaries_month_check": {
-          "name": "fact_monthly_summaries_month_check",
-          "value": "\"fact_monthly_summaries\".\"month\" ~ '^\\d{4}-(0[1-9]|1[0-2])$'"
-        },
-        "fact_monthly_summaries_type_check": {
-          "name": "fact_monthly_summaries_type_check",
-          "value": "\"fact_monthly_summaries\".\"type\" in ('expense', 'income')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fact_transactions": {
-      "name": "fact_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "fact_transactions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "ingestion_id": {
-          "name": "ingestion_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_hash": {
-          "name": "content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurrence_no": {
-          "name": "occurrence_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category_id": {
-          "name": "category_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "excluded": {
-          "name": "excluded",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "fact_transactions_date_idx": {
-          "name": "fact_transactions_date_idx",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fact_transactions_ingestion_id_ingestions_id_fk": {
-          "name": "fact_transactions_ingestion_id_ingestions_id_fk",
-          "tableFrom": "fact_transactions",
-          "tableTo": "ingestions",
-          "columnsFrom": [
-            "ingestion_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fact_transactions_account_id_dim_accounts_id_fk": {
-          "name": "fact_transactions_account_id_dim_accounts_id_fk",
-          "tableFrom": "fact_transactions",
-          "tableTo": "dim_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fact_transactions_category_id_dim_categories_id_fk": {
-          "name": "fact_transactions_category_id_dim_categories_id_fk",
-          "tableFrom": "fact_transactions",
-          "tableTo": "dim_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "fact_transactions_key": {
-          "name": "fact_transactions_key",
-          "nullsNotDistinct": false,
+        "events_name_key": {
+          "name": "events_name_key",
           "columns": [
-            "content_hash",
-            "occurrence_no"
-          ]
+            "name"
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "fact_transactions_type_check": {
-          "name": "fact_transactions_type_check",
-          "value": "\"fact_transactions\".\"type\" in ('expense', 'income')"
-        },
-        "fact_transactions_occurrence_no_check": {
-          "name": "fact_transactions_occurrence_no_check",
-          "value": "\"fact_transactions\".\"occurrence_no\" >= 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.ingestions": {
-      "name": "ingestions",
+    "public.raw_exports": {
+      "name": "raw_exports",
       "schema": "",
       "columns": {
         "id": {
@@ -534,15 +166,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
-            "name": "ingestions_id_seq",
-            "schema": "public",
+            "name": "raw_exports_id_seq",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "received_at": {
@@ -602,8 +234,8 @@
         }
       },
       "indexes": {
-        "ingestions_export_id_key": {
-          "name": "ingestions_export_id_key",
+        "raw_exports_export_id_key": {
+          "name": "raw_exports_export_id_key",
           "columns": [
             {
               "expression": "export_id",
@@ -613,10 +245,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"ingestions\".\"status\" <> 'rejected'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"raw_exports\".\"status\" <> 'rejected'",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -624,21 +256,219 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "ingestions_status_check": {
-          "name": "ingestions_status_check",
-          "value": "\"ingestions\".\"status\" in ('accepted', 'held', 'rejected')"
+        "raw_exports_status_check": {
+          "name": "raw_exports_status_check",
+          "value": "\"raw_exports\".\"status\" in ('accepted', 'held', 'rejected')"
         },
-        "ingestions_metadata_check": {
-          "name": "ingestions_metadata_check",
-          "value": "\"ingestions\".\"status\" = 'rejected' or (\"ingestions\".\"export_id\" is not null and \"ingestions\".\"exported_at\" is not null and \"ingestions\".\"range_from\" is not null and \"ingestions\".\"range_to\" is not null)"
+        "raw_exports_metadata_check": {
+          "name": "raw_exports_metadata_check",
+          "value": "\"raw_exports\".\"status\" = 'rejected' or (\"raw_exports\".\"export_id\" is not null and \"raw_exports\".\"exported_at\" is not null and \"raw_exports\".\"range_from\" is not null and \"raw_exports\".\"range_to\" is not null)"
         },
-        "ingestions_range_check": {
-          "name": "ingestions_range_check",
-          "value": "\"ingestions\".\"range_from\" <= \"ingestions\".\"range_to\""
+        "raw_exports_range_check": {
+          "name": "raw_exports_range_check",
+          "value": "\"raw_exports\".\"range_from\" <= \"raw_exports\".\"range_to\""
         },
-        "ingestions_range_to_check": {
-          "name": "ingestions_range_to_check",
-          "value": "\"ingestions\".\"range_to\" <= (\"ingestions\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
+        "raw_exports_range_to_check": {
+          "name": "raw_exports_range_to_check",
+          "value": "\"raw_exports\".\"range_to\" <= (\"raw_exports\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transactions": {
+      "name": "transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "transactions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "raw_export_id": {
+          "name": "raw_export_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurrence_no": {
+          "name": "occurrence_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_excluded": {
+          "name": "is_excluded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_review_status": {
+          "name": "event_review_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "transactions_date_idx": {
+          "name": "transactions_date_idx",
+          "columns": [
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "transactions_raw_export_id_raw_exports_id_fk": {
+          "name": "transactions_raw_export_id_raw_exports_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": [
+            "raw_export_id"
+          ],
+          "tableTo": "raw_exports",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "transactions_account_id_accounts_id_fk": {
+          "name": "transactions_account_id_accounts_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "transactions_category_id_categories_id_fk": {
+          "name": "transactions_category_id_categories_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "tableTo": "categories",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "transactions_event_id_events_id_fk": {
+          "name": "transactions_event_id_events_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "tableTo": "events",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "transactions_content_key": {
+          "name": "transactions_content_key",
+          "columns": [
+            "content_hash",
+            "occurrence_no"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "transactions_type_check": {
+          "name": "transactions_type_check",
+          "value": "\"transactions\".\"type\" in ('expense', 'income')"
+        },
+        "transactions_occurrence_no_check": {
+          "name": "transactions_occurrence_no_check",
+          "value": "\"transactions\".\"occurrence_no\" >= 1"
+        },
+        "transactions_event_review_status_check": {
+          "name": "transactions_event_review_status_check",
+          "value": "\"transactions\".\"event_review_status\" in ('auto', 'confirmed', 'needs_review')"
+        },
+        "transactions_event_check": {
+          "name": "transactions_event_check",
+          "value": "(\"transactions\".\"event_id\" is null) = (\"transactions\".\"event_review_status\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -646,10 +476,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

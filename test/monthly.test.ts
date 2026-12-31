@@ -1,23 +1,23 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { openTestDb } from "./helpers/db.ts";
-import { addIngestion, addSummary } from "./helpers/rows.ts";
+import { addRawExport, addMfMonthlyTotal } from "./helpers/rows.ts";
 
-let ctx: Awaited<ReturnType<typeof openTestDb>>;
+let testDb: Awaited<ReturnType<typeof openTestDb>>;
 beforeAll(async () => {
-  ctx = await openTestDb();
+  testDb = await openTestDb();
 });
 beforeEach(async () => {
-  await ctx.reset();
+  await testDb.reset();
 });
 afterAll(async () => {
-  await ctx.close();
+  await testDb.close();
 });
 
 it("月次集計は、月・収支・カテゴリごとに1件だけ保存できる", async () => {
-  const id = await addIngestion(ctx.db, "2026-12-01", "2026-12-20");
-  await addSummary(ctx.db, id, "2026-11", 1000);
-  await addSummary(ctx.db, id, "2026-11", 1000, "income");
-  await expect(addSummary(ctx.db, id, "2026-11", 2000)).rejects.toMatchObject({
-    cause: { constraint: "fact_monthly_summaries_month_type_category_pk" },
+  const rawExportId = await addRawExport(testDb.db, "2026-12-01", "2026-12-20");
+  await addMfMonthlyTotal(testDb.db, rawExportId, "2026-11", 1000);
+  await addMfMonthlyTotal(testDb.db, rawExportId, "2026-11", 1000, "income");
+  await expect(addMfMonthlyTotal(testDb.db, rawExportId, "2026-11", 2000)).rejects.toMatchObject({
+    cause: { constraint: "mf_monthly_totals_month_type_category_pk" },
   });
 });
