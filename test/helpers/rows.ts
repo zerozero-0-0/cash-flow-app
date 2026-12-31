@@ -1,14 +1,14 @@
 import type { Db } from "../../src/server/db/client.ts";
-import * as s from "../../src/server/db/schema.ts";
+import * as schema from "../../src/server/db/schema.ts";
 
-export async function addIngestion(
+export async function addRawExport(
   db: Db,
   from: string,
   to: string,
-  values: Partial<typeof s.ingestions.$inferInsert> = {},
+  values: Partial<typeof schema.rawExports.$inferInsert> = {},
 ) {
   const [row] = await db
-    .insert(s.ingestions)
+    .insert(schema.rawExports)
     .values({
       status: "accepted",
       body: "{}",
@@ -27,37 +27,33 @@ export async function addIngestion(
 
 export async function addTransaction(
   db: Db,
-  ingestionId: number,
-  values: { date: string; amount: number } & Partial<typeof s.factTransactions.$inferInsert>,
+  rawExportId: number,
+  values: { date: string; amount: number } & Partial<typeof schema.transactions.$inferInsert>,
 ) {
   const [account] = await db
-    .insert(s.dimAccounts)
+    .insert(schema.accounts)
     .values({ institutionName: "みどり銀行", name: "普通" })
     .onConflictDoUpdate({
-      target: [s.dimAccounts.institutionName, s.dimAccounts.name],
+      target: [schema.accounts.institutionName, schema.accounts.name],
       set: { name: "普通" },
     })
     .returning();
   const [category] = await db
-    .insert(s.dimCategories)
+    .insert(schema.categories)
     .values({ category: "食費", subcategory: "食料品" })
     .onConflictDoUpdate({
-      target: [s.dimCategories.category, s.dimCategories.subcategory],
+      target: [schema.categories.category, schema.categories.subcategory],
       set: { category: "食費" },
     })
     .returning();
-  const [row] = await db
-    .insert(s.factTransactions)
-    .values({
-      ingestionId,
-      contentHash: `${values.date}-${values.amount}`,
-      occurrenceNo: 1,
-      accountId: account!.id,
-      categoryId: category!.id,
-      description: "架空ストア",
-      type: "expense",
-      ...values,
-    })
-    .returning();
-  return row!.id;
+  await db.insert(schema.transactions).values({
+    rawExportId,
+    contentHash: `${values.date}-${values.amount}`,
+    occurrenceNo: 1,
+    accountId: account!.id,
+    categoryId: category!.id,
+    description: "架空ストア",
+    type: "expense",
+    ...values,
+  });
 }
