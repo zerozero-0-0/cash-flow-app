@@ -1,6 +1,6 @@
 {
-  "id": "c7a9a97c-9cab-45e9-84c3-2ba7a38c7c25",
-  "prevId": "5ded5d37-29f5-47e1-bfc6-d8b9efe15c17",
+  "id": "5b7d3cc9-da1e-4b50-964b-02ab16ab3234",
+  "prevId": "e0c3fbda-7830-4304-9d0c-8a3f5f5a6f2c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -99,6 +99,56 @@
           "columns": [
             "category",
             "subcategory"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.events": {
+      "name": "events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "events_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "events_name_key": {
+          "name": "events_name_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
           ]
         }
       },
