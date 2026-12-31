@@ -70,3 +70,15 @@ export const categories = pgTable(
   },
   (table) => [unique("categories_name_key").on(table.category, table.subcategory)],
 );
+
+/** 1行＝1回きりの出来事（京都旅行、忘年会2026など）。正本はMuseの台帳にある */
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    name: text().notNull(),
+    /** 出来事の種類（旅行、飲み会など）。「旅行全体」はこの列で絞る */
+    kind: text().notNull(),
+  },
+  (table) => [unique("events_name_key").on(table.name)],
+);
