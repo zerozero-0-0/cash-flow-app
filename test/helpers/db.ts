@@ -25,7 +25,7 @@ export async function openTestDb() {
     ...connection,
     reset: () =>
       connection.db.execute(sql`
-        truncate raw_exports restart identity
+        truncate raw_exports, accounts, categories restart identity
       `),
   };
 }

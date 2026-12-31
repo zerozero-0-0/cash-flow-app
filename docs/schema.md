@@ -20,6 +20,16 @@ erDiagram
     date range_from "対象期間の初日"
     date range_to "対象期間の末日"
   }
+  accounts {
+    bigint id PK
+    text institution_name "金融機関名"
+    text name "口座名"
+  }
+  categories {
+    bigint id PK
+    text category "食費など"
+    text subcategory "食料品など"
+  }
 ```
 
 PKは行を1つに決める列。
@@ -44,3 +54,23 @@ PKは行を1つに決める列。
 | `range_to` | 対象期間の末日。採用すると、この期間の明細を丸ごと入れ替える |
 
 `export_id`以降の4列は、`rejected`のときだけ空にできる。形式が壊れていて読み取れないことがあるため。
+
+### accounts
+
+1行＝1口座。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `institution_name` | 銀行やカード会社の名前 |
+| `name` | 口座の名前。金融機関名との組で重複を禁じる |
+
+### categories
+
+1行＝カテゴリとサブカテゴリの組み合わせ1つ。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `category` | MFの大分類。円グラフの1切れになる |
+| `subcategory` | MFの中分類。大分類をクリックしたときの内訳に使う |
