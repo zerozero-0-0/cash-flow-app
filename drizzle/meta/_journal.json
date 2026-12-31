@@ -43,6 +43,13 @@
       "when": 1798711403590,
       "tag": "0005_events",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798711407128,
+      "tag": "0006_included_transactions_event",
+      "breakpoints": true
     }
   ]
 }
