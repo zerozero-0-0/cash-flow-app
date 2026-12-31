@@ -76,7 +76,7 @@ export const categories = pgTable(
   (table) => [unique("categories_name_key").on(table.category, table.subcategory)],
 );
 
-/** 1行＝1回きりの出来事（京都旅行、12月のカラオケなど）。正本はMuseの台帳にある */
+/** 1行＝1回きりの出来事（京都旅行、忘年会2026など）。正本はMuseの台帳にある */
 export const events = pgTable(
   "events",
   {
@@ -112,10 +112,13 @@ export const transactions = pgTable(
       .notNull()
       .references(() => categories.id),
     description: text().notNull(),
-    /** 支出も正の数で持ち、向きはtypeで表す */
+    /** お金の向きは符号ではなくtypeで表す。支出も正の数で入る */
     amount: yen(),
     type: text({ enum: ["expense", "income"] }).notNull(),
-    /** この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものに付ける */
+    /**
+     * この明細を集計から外すか。支出でも収入でもないもの（口座間の移動、チャージ）と、
+     * 二重計上になるもの（カードの引き落とし）に付ける。Museではなく固定ルールで決める
+     */
     isExcluded: boolean("is_excluded").notNull().default(false),
     /** どの出来事の明細か。合計が重複しないよう、1明細に1つまで */
     eventId: bigint("event_id", { mode: "number" }).references(() => events.id),
