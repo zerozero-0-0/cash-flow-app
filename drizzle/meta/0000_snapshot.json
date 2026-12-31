@@ -4,8 +4,8 @@
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.ingestions": {
-      "name": "ingestions",
+    "public.raw_exports": {
+      "name": "raw_exports",
       "schema": "",
       "columns": {
         "id": {
@@ -15,7 +15,7 @@
           "notNull": true,
           "identity": {
             "type": "always",
-            "name": "ingestions_id_seq",
+            "name": "raw_exports_id_seq",
             "schema": "public",
             "increment": "1",
             "startWith": "1",
@@ -82,8 +82,8 @@
         }
       },
       "indexes": {
-        "ingestions_export_id_key": {
-          "name": "ingestions_export_id_key",
+        "raw_exports_export_id_key": {
+          "name": "raw_exports_export_id_key",
           "columns": [
             {
               "expression": "export_id",
@@ -93,7 +93,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"ingestions\".\"status\" <> 'rejected'",
+          "where": "\"raw_exports\".\"status\" <> 'rejected'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -104,21 +104,21 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "ingestions_status_check": {
-          "name": "ingestions_status_check",
-          "value": "\"ingestions\".\"status\" in ('accepted', 'held', 'rejected')"
+        "raw_exports_status_check": {
+          "name": "raw_exports_status_check",
+          "value": "\"raw_exports\".\"status\" in ('accepted', 'held', 'rejected')"
         },
-        "ingestions_metadata_check": {
-          "name": "ingestions_metadata_check",
-          "value": "\"ingestions\".\"status\" = 'rejected' or (\"ingestions\".\"export_id\" is not null and \"ingestions\".\"exported_at\" is not null and \"ingestions\".\"range_from\" is not null and \"ingestions\".\"range_to\" is not null)"
+        "raw_exports_metadata_check": {
+          "name": "raw_exports_metadata_check",
+          "value": "\"raw_exports\".\"status\" = 'rejected' or (\"raw_exports\".\"export_id\" is not null and \"raw_exports\".\"exported_at\" is not null and \"raw_exports\".\"range_from\" is not null and \"raw_exports\".\"range_to\" is not null)"
         },
-        "ingestions_range_check": {
-          "name": "ingestions_range_check",
-          "value": "\"ingestions\".\"range_from\" <= \"ingestions\".\"range_to\""
+        "raw_exports_range_check": {
+          "name": "raw_exports_range_check",
+          "value": "\"raw_exports\".\"range_from\" <= \"raw_exports\".\"range_to\""
         },
-        "ingestions_range_to_check": {
-          "name": "ingestions_range_to_check",
-          "value": "\"ingestions\".\"range_to\" <= (\"ingestions\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
+        "raw_exports_range_to_check": {
+          "name": "raw_exports_range_to_check",
+          "value": "\"raw_exports\".\"range_to\" <= (\"raw_exports\".\"exported_at\" at time zone 'Asia/Tokyo')::date"
         }
       },
       "isRLSEnabled": false

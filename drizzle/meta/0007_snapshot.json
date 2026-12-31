@@ -1,6 +1,6 @@
 {
-  "id": "828916d9-3cda-4721-acad-7e118a7ce0b9",
-  "prevId": "680247b9-a97e-4e72-8a18-774f6400e309",
+  "id": "f475e9d7-9f51-4692-9488-331fb493baa7",
+  "prevId": "efbf15cc-230f-49a6-8379-960393ca6a8e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -154,6 +154,81 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mf_monthly_totals": {
+      "name": "mf_monthly_totals",
+      "schema": "",
+      "columns": {
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_export_id": {
+          "name": "raw_export_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mf_monthly_totals_raw_export_id_raw_exports_id_fk": {
+          "name": "mf_monthly_totals_raw_export_id_raw_exports_id_fk",
+          "tableFrom": "mf_monthly_totals",
+          "columnsFrom": [
+            "raw_export_id"
+          ],
+          "tableTo": "raw_exports",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "mf_monthly_totals_month_type_category_pk": {
+          "name": "mf_monthly_totals_month_type_category_pk",
+          "columns": [
+            "month",
+            "type",
+            "category"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mf_monthly_totals_month_check": {
+          "name": "mf_monthly_totals_month_check",
+          "value": "\"mf_monthly_totals\".\"month\" ~ '^\\d{4}-(0[1-9]|1[0-2])$'"
+        },
+        "mf_monthly_totals_type_check": {
+          "name": "mf_monthly_totals_type_check",
+          "value": "\"mf_monthly_totals\".\"type\" in ('expense', 'income')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.raw_exports": {

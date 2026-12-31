@@ -1,6 +1,6 @@
 {
-  "id": "20a7e249-7636-4156-b2de-00b08ed0ceed",
-  "prevId": "828916d9-3cda-4721-acad-7e118a7ce0b9",
+  "id": "a32383ba-ba99-49b4-9cd6-3b15c455fccf",
+  "prevId": "f475e9d7-9f51-4692-9488-331fb493baa7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -53,6 +53,87 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.analyses": {
+      "name": "analyses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "analyses_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "raw_export_id": {
+          "name": "raw_export_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "markdown": {
+          "name": "markdown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "analyses_raw_export_id_raw_exports_id_fk": {
+          "name": "analyses_raw_export_id_raw_exports_id_fk",
+          "tableFrom": "analyses",
+          "tableTo": "raw_exports",
+          "columnsFrom": [
+            "raw_export_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analyses_raw_export_id_key": {
+          "name": "analyses_raw_export_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "raw_export_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "analyses_period_check": {
+          "name": "analyses_period_check",
+          "value": "\"analyses\".\"period_from\" <= \"analyses\".\"period_to\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.categories": {
