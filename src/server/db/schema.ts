@@ -75,6 +75,18 @@ export const categories = pgTable(
   (table) => [unique("categories_name_key").on(table.category, table.subcategory)],
 );
 
+/** 1行＝1回きりの出来事（京都旅行、12月のカラオケなど）。正本はMuseの台帳にある */
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    name: text().notNull(),
+    /** 出来事の種類（旅行、飲み会など）。「旅行全体」はこの列で絞る */
+    kind: text().notNull(),
+  },
+  (table) => [unique("events_name_key").on(table.name)],
+);
+
 /** 1行＝1明細 */
 export const transactions = pgTable(
   "transactions",
@@ -104,11 +116,25 @@ export const transactions = pgTable(
     type: text({ enum: ["expense", "income"] }).notNull(),
     /** この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものに付ける */
     isExcluded: boolean("is_excluded").notNull().default(false),
+    /** どの出来事の明細か。合計が重複しないよう、1明細に1つまで */
+    eventId: bigint("event_id", { mode: "number" }).references(() => events.id),
+    /** event_idの確かさ。auto: Museが付けた / confirmed: 本人が確定した / needs_review: 確認待ち */
+    eventReviewStatus: text("event_review_status", {
+      enum: ["auto", "confirmed", "needs_review"],
+    }),
   },
   (table) => [
     unique("transactions_content_key").on(table.contentHash, table.occurrenceNo),
     index("transactions_date_idx").on(table.date),
     check("transactions_type_check", sql`${table.type} in ('expense', 'income')`),
     check("transactions_occurrence_no_check", sql`${table.occurrenceNo} >= 1`),
+    check(
+      "transactions_event_review_status_check",
+      sql`${table.eventReviewStatus} in ('auto', 'confirmed', 'needs_review')`,
+    ),
+    check(
+      "transactions_event_check",
+      sql`(${table.eventId} is null) = (${table.eventReviewStatus} is null)`,
+    ),
   ],
 );
