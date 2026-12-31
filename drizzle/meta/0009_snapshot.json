@@ -1,6 +1,6 @@
 {
-  "id": "96aaa71c-5c56-49d0-bf4b-6a4349c4379a",
-  "prevId": "b6173723-9b07-471d-8d0f-d8f044e480c9",
+  "id": "d463afdd-321c-42c1-b817-0dbaf2d5fd63",
+  "prevId": "20a7e249-7636-4156-b2de-00b08ed0ceed",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14,15 +14,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "accounts_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "institution_name": {
@@ -44,96 +44,15 @@
       "uniqueConstraints": {
         "accounts_name_key": {
           "name": "accounts_name_key",
-          "nullsNotDistinct": false,
           "columns": [
             "institution_name",
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analyses": {
-      "name": "analyses",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "analyses_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "raw_export_id": {
-          "name": "raw_export_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_from": {
-          "name": "period_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_to": {
-          "name": "period_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "markdown": {
-          "name": "markdown",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analyses_raw_export_id_raw_exports_id_fk": {
-          "name": "analyses_raw_export_id_raw_exports_id_fk",
-          "tableFrom": "analyses",
-          "tableTo": "raw_exports",
-          "columnsFrom": [
-            "raw_export_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "analyses_raw_export_id_key": {
-          "name": "analyses_raw_export_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "raw_export_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "analyses_period_check": {
-          "name": "analyses_period_check",
-          "value": "\"analyses\".\"period_from\" <= \"analyses\".\"period_to\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.categories": {
@@ -146,15 +65,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "categories_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "category": {
@@ -176,11 +95,11 @@
       "uniqueConstraints": {
         "categories_name_key": {
           "name": "categories_name_key",
-          "nullsNotDistinct": false,
           "columns": [
             "category",
             "subcategory"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -197,15 +116,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "events_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -227,10 +146,10 @@
       "uniqueConstraints": {
         "events_name_key": {
           "name": "events_name_key",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -277,15 +196,15 @@
         "mf_monthly_totals_raw_export_id_raw_exports_id_fk": {
           "name": "mf_monthly_totals_raw_export_id_raw_exports_id_fk",
           "tableFrom": "mf_monthly_totals",
-          "tableTo": "raw_exports",
           "columnsFrom": [
             "raw_export_id"
           ],
+          "tableTo": "raw_exports",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -322,15 +241,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "raw_exports_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "received_at": {
@@ -401,10 +320,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"raw_exports\".\"status\" <> 'rejected'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"raw_exports\".\"status\" <> 'rejected'",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -441,15 +360,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "transactions_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "raw_export_id": {
@@ -538,74 +457,74 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "transactions_raw_export_id_raw_exports_id_fk": {
           "name": "transactions_raw_export_id_raw_exports_id_fk",
           "tableFrom": "transactions",
-          "tableTo": "raw_exports",
           "columnsFrom": [
             "raw_export_id"
           ],
+          "tableTo": "raw_exports",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "transactions_account_id_accounts_id_fk": {
           "name": "transactions_account_id_accounts_id_fk",
           "tableFrom": "transactions",
-          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
+          "tableTo": "accounts",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "transactions_category_id_categories_id_fk": {
           "name": "transactions_category_id_categories_id_fk",
           "tableFrom": "transactions",
-          "tableTo": "categories",
           "columnsFrom": [
             "category_id"
           ],
+          "tableTo": "categories",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "transactions_event_id_events_id_fk": {
           "name": "transactions_event_id_events_id_fk",
           "tableFrom": "transactions",
-          "tableTo": "events",
           "columnsFrom": [
             "event_id"
           ],
+          "tableTo": "events",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "transactions_content_key": {
           "name": "transactions_content_key",
-          "nullsNotDistinct": false,
           "columns": [
             "content_hash",
             "occurrence_no"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -632,10 +551,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
