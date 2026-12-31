@@ -1,14 +1,14 @@
 import type { Db } from "../../src/server/db/client.ts";
-import * as s from "../../src/server/db/schema.ts";
+import * as schema from "../../src/server/db/schema.ts";
 
-export async function addIngestion(
+export async function addRawExport(
   db: Db,
   from: string,
   to: string,
-  values: Partial<typeof s.ingestions.$inferInsert> = {},
+  values: Partial<typeof schema.rawExports.$inferInsert> = {},
 ) {
   const [row] = await db
-    .insert(s.ingestions)
+    .insert(schema.rawExports)
     .values({
       status: "accepted",
       body: "{}",
