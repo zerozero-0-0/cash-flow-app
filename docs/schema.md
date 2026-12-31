@@ -6,14 +6,14 @@ Museは、データを週1回送ってくるAIエージェント。MFは、そ�
 
 ## 全体図
 
-`fact_`は出来事と金額、`dim_`は集計の切り口、`bridge_`は多対多の組み合わせを持つ表。受信の原本など、集計に使わない表には付けない。
+中心は`transactions`（明細）。ほかの表は、明細の出どころか、集計の切り口になる。
 
 ```mermaid
 erDiagram
-  ingestions ||--o{ fact_transactions : "受信した明細"
-  dim_accounts ||--o{ fact_transactions : "口座"
-  dim_categories ||--o{ fact_transactions : "カテゴリ"
-  ingestions {
+  raw_exports ||--o{ transactions : "受信した明細"
+  accounts ||--o{ transactions : "口座"
+  categories ||--o{ transactions : "カテゴリ"
+  raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
     text status "accepted / held / rejected"
@@ -25,9 +25,9 @@ erDiagram
     date range_from "対象期間の初日"
     date range_to "対象期間の末日"
   }
-  fact_transactions {
+  transactions {
     bigint id PK
-    bigint ingestion_id FK
+    bigint raw_export_id FK
     text content_hash "内容のハッシュ"
     integer occurrence_no "同じ内容の何件目か"
     date date "明細の日付"
@@ -36,25 +36,25 @@ erDiagram
     text description "摘要"
     bigint amount "円"
     text type "expense / income"
-    boolean excluded "集計から外すか"
+    boolean is_excluded "集計から外すか"
   }
-  dim_accounts {
+  accounts {
     bigint id PK
     text institution_name "金融機関名"
     text name "口座名"
   }
-  dim_categories {
+  categories {
     bigint id PK
     text category "食費など"
     text subcategory "食料品など"
   }
 ```
 
-PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列。PKが複数の列に付く表は、その組み合わせで1行に決まる。
+PKは行を1つに決める列、FKはほかの表の行を指す列。
 
 ## 表
 
-### ingestions
+### raw_exports
 
 1行＝1回の受信。Museから届いた本文の原本で、集計に使う表は、採用した受信から作り直せるようにする。
 
@@ -73,14 +73,14 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 
 `export_id`以降の4列は、`rejected`のときだけ空にできる。形式が壊れていて読み取れないことがあるため。
 
-### fact_transactions
+### transactions
 
 1行＝1明細。集計で足し算する金額を持つ、中心の表。
 
 | カラム | 意図 |
 |---|---|
 | `id` | DB内で行を指すための番号。取り込み直すと変わる |
-| `ingestion_id` | どの受信で入った明細か |
+| `raw_export_id` | どの受信で入った明細か |
 | `content_hash` | 日付、金融機関、口座、摘要、金額、種別から作るハッシュ。MFの明細にIDがないため、代わりに使う |
 | `occurrence_no` | 内容がまったく同じ明細の中で何件目か。ほとんどの明細は1。同じ日に同じ店で500円を2回払うと、1件目が1、2件目が2になる |
 | `date` | MFに載っている明細の日付 |
@@ -89,13 +89,13 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `description` | 店名など。種類が多く、別の表に分けても集計の役に立たないため、この表に直接持つ |
 | `amount` | 円の整数。支出か収入かは、符号ではなく`type`で表す。負の金額もありうる |
 | `type` | お金の向き。`expense`は支出、`income`は収入 |
-| `excluded` | 二重計上などで集計から外す明細か |
+| `is_excluded` | この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものは`true` |
 
 `content_hash`と`occurrence_no`の組は重複できない。
 
-口座Aから口座Bへ移したお金は、支出でも収入でもないため、集計に入れない。MFが振替と判定した明細は、Museから届かないので、この表にも入らない。振替と判定されず、Aの支出とBの収入として届いたときは、行は残し、Museが両方に`excluded`を指定して集計から外す。
+口座Aから口座Bへ移したお金は、支出でも収入でもないため、集計に入れない。MFが振替と判定した明細は、Museから届かないので、この表にも入らない。振替と判定されず、Aの支出とBの収入として届いたときは、行は残し、両方の`is_excluded`を`true`にして集計から外す。
 
-### dim_accounts
+### accounts
 
 1行＝1口座。
 
@@ -105,7 +105,7 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `institution_name` | 銀行やカード会社の名前 |
 | `name` | 口座の名前。金融機関名との組で重複を禁じる |
 
-### dim_categories
+### categories
 
 1行＝カテゴリとサブカテゴリの組み合わせ1つ。
 

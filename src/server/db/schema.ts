@@ -18,8 +18,8 @@ const id = () => bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdenti
 const yen = () => bigint({ mode: "number" }).notNull();
 
 /** 1行＝1回の受信。受信した本文の原本で、ほかの表はここから作り直せる */
-export const ingestions = pgTable(
-  "ingestions",
+export const rawExports = pgTable(
+  "raw_exports",
   {
     id: id(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
@@ -34,55 +34,55 @@ export const ingestions = pgTable(
     rangeFrom: date("range_from"),
     rangeTo: date("range_to"),
   },
-  (t) => [
+  (table) => [
     // 拒否されたものは、同じexport_idで直して送り直せる
-    uniqueIndex("ingestions_export_id_key")
-      .on(t.exportId)
-      .where(sql`${t.status} <> 'rejected'`),
-    check("ingestions_status_check", sql`${t.status} in ('accepted', 'held', 'rejected')`),
+    uniqueIndex("raw_exports_export_id_key")
+      .on(table.exportId)
+      .where(sql`${table.status} <> 'rejected'`),
+    check("raw_exports_status_check", sql`${table.status} in ('accepted', 'held', 'rejected')`),
     check(
-      "ingestions_metadata_check",
-      sql`${t.status} = 'rejected' or (${t.exportId} is not null and ${t.exportedAt} is not null and ${t.rangeFrom} is not null and ${t.rangeTo} is not null)`,
+      "raw_exports_metadata_check",
+      sql`${table.status} = 'rejected' or (${table.exportId} is not null and ${table.exportedAt} is not null and ${table.rangeFrom} is not null and ${table.rangeTo} is not null)`,
     ),
-    check("ingestions_range_check", sql`${t.rangeFrom} <= ${t.rangeTo}`),
+    check("raw_exports_range_check", sql`${table.rangeFrom} <= ${table.rangeTo}`),
     // 未来の日まで受信済みとみなすと、明細の欠けた月に気づけない
     check(
-      "ingestions_range_to_check",
-      sql`${t.rangeTo} <= (${t.exportedAt} at time zone 'Asia/Tokyo')::date`,
+      "raw_exports_range_to_check",
+      sql`${table.rangeTo} <= (${table.exportedAt} at time zone 'Asia/Tokyo')::date`,
     ),
   ],
 );
 
 /** 1行＝1口座 */
-export const dimAccounts = pgTable(
-  "dim_accounts",
+export const accounts = pgTable(
+  "accounts",
   {
     id: id(),
     institutionName: text("institution_name").notNull(),
     name: text().notNull(),
   },
-  (t) => [unique("dim_accounts_key").on(t.institutionName, t.name)],
+  (table) => [unique("accounts_name_key").on(table.institutionName, table.name)],
 );
 
 /** 1行＝カテゴリとサブカテゴリの組み合わせ1つ */
-export const dimCategories = pgTable(
-  "dim_categories",
+export const categories = pgTable(
+  "categories",
   {
     id: id(),
     category: text().notNull(),
     subcategory: text().notNull(),
   },
-  (t) => [unique("dim_categories_key").on(t.category, t.subcategory)],
+  (table) => [unique("categories_name_key").on(table.category, table.subcategory)],
 );
 
 /** 1行＝1明細 */
-export const factTransactions = pgTable(
-  "fact_transactions",
+export const transactions = pgTable(
+  "transactions",
   {
     id: id(),
-    ingestionId: bigint("ingestion_id", { mode: "number" })
+    rawExportId: bigint("raw_export_id", { mode: "number" })
       .notNull()
-      .references(() => ingestions.id),
+      .references(() => rawExports.id),
     // MFの明細にはIDがないため、content_hashとoccurrence_noの組で1件を特定する。
     // 例: 同じ日に同じ店で500円を2回払うと、内容がまったく同じ明細が2件届く。
     //   1件目は (abc…, 1)、2件目は (abc…, 2) になる。
@@ -94,21 +94,21 @@ export const factTransactions = pgTable(
     date: date().notNull(),
     accountId: bigint("account_id", { mode: "number" })
       .notNull()
-      .references(() => dimAccounts.id),
+      .references(() => accounts.id),
     categoryId: bigint("category_id", { mode: "number" })
       .notNull()
-      .references(() => dimCategories.id),
+      .references(() => categories.id),
     description: text().notNull(),
     /** 支出も正の数で持ち、向きはtypeで表す */
     amount: yen(),
     type: text({ enum: ["expense", "income"] }).notNull(),
-    /** 二重計上などで集計から外す明細 */
-    excluded: boolean().notNull().default(false),
+    /** この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものに付ける */
+    isExcluded: boolean("is_excluded").notNull().default(false),
   },
-  (t) => [
-    unique("fact_transactions_key").on(t.contentHash, t.occurrenceNo),
-    index("fact_transactions_date_idx").on(t.date),
-    check("fact_transactions_type_check", sql`${t.type} in ('expense', 'income')`),
-    check("fact_transactions_occurrence_no_check", sql`${t.occurrenceNo} >= 1`),
+  (table) => [
+    unique("transactions_content_key").on(table.contentHash, table.occurrenceNo),
+    index("transactions_date_idx").on(table.date),
+    check("transactions_type_check", sql`${table.type} in ('expense', 'income')`),
+    check("transactions_occurrence_no_check", sql`${table.occurrenceNo} >= 1`),
   ],
 );

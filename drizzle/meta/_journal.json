@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1798032829050,
-      "tag": "0002_transactions",
+      "when": 1798711393323,
+      "tag": "0002_rename_raw_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798711397003,
+      "tag": "0003_transactions",
       "breakpoints": true
     }
   ]
