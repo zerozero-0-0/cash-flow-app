@@ -99,10 +99,13 @@ export const transactions = pgTable(
       .notNull()
       .references(() => categories.id),
     description: text().notNull(),
-    /** 支出も正の数で持ち、向きはtypeで表す */
+    /** お金の向きは符号ではなくtypeで表す。支出も正の数で入る */
     amount: yen(),
     type: text({ enum: ["expense", "income"] }).notNull(),
-    /** この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものに付ける */
+    /**
+     * この明細を集計から外すか。支出でも収入でもないもの（口座間の移動、チャージ）と、
+     * 二重計上になるもの（カードの引き落とし）に付ける。Museではなく固定ルールで決める
+     */
     isExcluded: boolean("is_excluded").notNull().default(false),
   },
   (table) => [
