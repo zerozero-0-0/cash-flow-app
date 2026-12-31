@@ -1,6 +1,6 @@
 {
-  "id": "8f5edb50-e82b-45a1-89ea-3a60400d2a7a",
-  "prevId": "c7a9a97c-9cab-45e9-84c3-2ba7a38c7c25",
+  "id": "68e4a989-60ef-4dfa-873b-90ac6c55384e",
+  "prevId": "5b7d3cc9-da1e-4b50-964b-02ab16ab3234",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -99,6 +99,56 @@
           "columns": [
             "category",
             "subcategory"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.events": {
+      "name": "events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "events_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "events_name_key": {
+          "name": "events_name_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
           ]
         }
       },
@@ -306,6 +356,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_review_status": {
+          "name": "event_review_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -364,6 +426,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "transactions_event_id_events_id_fk": {
+          "name": "transactions_event_id_events_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -386,6 +461,14 @@
         "transactions_occurrence_no_check": {
           "name": "transactions_occurrence_no_check",
           "value": "\"transactions\".\"occurrence_no\" >= 1"
+        },
+        "transactions_event_review_status_check": {
+          "name": "transactions_event_review_status_check",
+          "value": "\"transactions\".\"event_review_status\" in ('auto', 'confirmed', 'needs_review')"
+        },
+        "transactions_event_check": {
+          "name": "transactions_event_check",
+          "value": "(\"transactions\".\"event_id\" is null) = (\"transactions\".\"event_review_status\" is null)"
         }
       },
       "isRLSEnabled": false

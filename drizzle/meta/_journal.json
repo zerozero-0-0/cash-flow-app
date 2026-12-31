@@ -6,34 +6,34 @@
       "idx": 0,
       "version": "7",
       "when": 1798032824218,
-      "tag": "0000_ingestions",
+      "tag": "0000_raw_exports",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
       "when": 1798032826592,
-      "tag": "0001_protect_ingestions",
+      "tag": "0001_protect_raw_exports",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1798711393323,
-      "tag": "0002_rename_raw_exports",
+      "when": 1798712231350,
+      "tag": "0002_accounts_categories",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1798711574441,
-      "tag": "0003_accounts_categories",
+      "when": 1798712232379,
+      "tag": "0003_events",
       "breakpoints": true
     },
     {
       "idx": 4,
       "version": "7",
-      "when": 1798711575722,
+      "when": 1798712233573,
       "tag": "0004_transactions",
       "breakpoints": true
     }

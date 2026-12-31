@@ -13,6 +13,7 @@ erDiagram
   raw_exports ||--o{ transactions : "受信した明細"
   accounts ||--o{ transactions : "口座"
   categories ||--o{ transactions : "カテゴリ"
+  events |o--o{ transactions : "出来事"
   raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -37,6 +38,8 @@ erDiagram
     bigint amount "円"
     text type "expense / income"
     boolean is_excluded "集計から外すか"
+    bigint event_id FK
+    text event_review_status "auto / confirmed / needs_review"
   }
   accounts {
     bigint id PK
@@ -47,6 +50,11 @@ erDiagram
     bigint id PK
     text category "食費など"
     text subcategory "食料品など"
+  }
+  events {
+    bigint id PK
+    text name "京都旅行など"
+    text kind "旅行、飲み会など"
   }
 ```
 
@@ -90,6 +98,8 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。
 | `amount` | 円の整数。支出か収入かは、符号ではなく`type`で表す。負の金額もありうる |
 | `type` | お金の向き。`expense`は支出、`income`は収入 |
 | `is_excluded` | この明細を集計から外すか。支出でも収入でもないもの（口座間の移動、チャージ）と、二重計上になるもの（カードの引き落とし）は`true`。Museの判断ではなく、送信スクリプトの固定ルールで決める |
+| `event_id` | どの出来事の明細か。なければ空。合計が重複しないよう、1明細に1つまで |
+| `event_review_status` | `event_id`の確かさ。`auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち。確認待ちの明細もイベントの合計に入る。`event_id`が空なら空 |
 
 `content_hash`と`occurrence_no`の組は重複できない。
 
@@ -114,3 +124,13 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。
 | `id` | DB内で行を指すための番号 |
 | `category` | MFの大分類。円グラフの1切れになる |
 | `subcategory` | MFの中分類。大分類をクリックしたときの内訳に使う |
+
+### events
+
+1行＝1回きりの出来事。正本はMuseの台帳にある。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `name` | 出来事の名前。重複できない。毎年あるものは「忘年会2026」のように区別する |
+| `kind` | 出来事の種類。「旅行全体」のように、同じ種類をまとめて集計するときに使う |
