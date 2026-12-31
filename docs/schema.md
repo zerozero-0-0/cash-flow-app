@@ -8,7 +8,7 @@ Museは、データを週1回送ってくるAIエージェント。MFは、そ�
 
 ```mermaid
 erDiagram
-  ingestions {
+  raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
     text status "accepted / held / rejected"
@@ -26,7 +26,7 @@ PKは行を1つに決める列。
 
 ## 表
 
-### ingestions
+### raw_exports
 
 1行＝1回の受信。Museから届いた本文の原本で、集計に使う表は、採用した受信から作り直せるようにする。
 

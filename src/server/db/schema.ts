@@ -13,8 +13,8 @@ import {
 const id = () => bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity();
 
 /** 1行＝1回の受信。受信した本文の原本で、ほかの表はここから作り直せる */
-export const ingestions = pgTable(
-  "ingestions",
+export const rawExports = pgTable(
+  "raw_exports",
   {
     id: id(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
@@ -29,21 +29,21 @@ export const ingestions = pgTable(
     rangeFrom: date("range_from"),
     rangeTo: date("range_to"),
   },
-  (t) => [
+  (table) => [
     // 拒否されたものは、同じexport_idで直して送り直せる
-    uniqueIndex("ingestions_export_id_key")
-      .on(t.exportId)
-      .where(sql`${t.status} <> 'rejected'`),
-    check("ingestions_status_check", sql`${t.status} in ('accepted', 'held', 'rejected')`),
+    uniqueIndex("raw_exports_export_id_key")
+      .on(table.exportId)
+      .where(sql`${table.status} <> 'rejected'`),
+    check("raw_exports_status_check", sql`${table.status} in ('accepted', 'held', 'rejected')`),
     check(
-      "ingestions_metadata_check",
-      sql`${t.status} = 'rejected' or (${t.exportId} is not null and ${t.exportedAt} is not null and ${t.rangeFrom} is not null and ${t.rangeTo} is not null)`,
+      "raw_exports_metadata_check",
+      sql`${table.status} = 'rejected' or (${table.exportId} is not null and ${table.exportedAt} is not null and ${table.rangeFrom} is not null and ${table.rangeTo} is not null)`,
     ),
-    check("ingestions_range_check", sql`${t.rangeFrom} <= ${t.rangeTo}`),
+    check("raw_exports_range_check", sql`${table.rangeFrom} <= ${table.rangeTo}`),
     // 未来の日まで受信済みとみなすと、明細の欠けた月に気づけない
     check(
-      "ingestions_range_to_check",
-      sql`${t.rangeTo} <= (${t.exportedAt} at time zone 'Asia/Tokyo')::date`,
+      "raw_exports_range_to_check",
+      sql`${table.rangeTo} <= (${table.exportedAt} at time zone 'Asia/Tokyo')::date`,
     ),
   ],
 );
