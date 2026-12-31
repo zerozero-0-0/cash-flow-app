@@ -6,18 +6,16 @@ Museは、データを週1回送ってくるAIエージェント。MFは、そ�
 
 ## 全体図
 
-`fact_`は出来事と金額、`dim_`は集計の切り口、`bridge_`は多対多の組み合わせを持つ表。受信の原本など、集計に使わない表には付けない。
+中心は`transactions`（明細）。ほかの表は、明細の出どころか、集計の切り口になる。
 
 ```mermaid
 erDiagram
-  ingestions ||--o{ fact_transactions : "受信した明細"
-  dim_accounts ||--o{ fact_transactions : "口座"
-  dim_categories ||--o{ fact_transactions : "カテゴリ"
-  fact_transactions ||--o{ bridge_transaction_labels : "付いたラベル"
-  dim_labels ||--o{ bridge_transaction_labels : "付けた明細"
-  dim_labels |o--o{ dim_labels : "親子"
-  ingestions ||--o{ fact_monthly_summaries : "受信した集計"
-  ingestions {
+  raw_exports ||--o{ transactions : "受信した明細"
+  accounts ||--o{ transactions : "口座"
+  categories ||--o{ transactions : "カテゴリ"
+  events |o--o{ transactions : "出来事"
+  raw_exports ||--o{ mf_monthly_totals : "受信した集計"
+  raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
     text status "accepted / held / rejected"
@@ -29,9 +27,9 @@ erDiagram
     date range_from "対象期間の初日"
     date range_to "対象期間の末日"
   }
-  fact_transactions {
+  transactions {
     bigint id PK
-    bigint ingestion_id FK
+    bigint raw_export_id FK
     text content_hash "内容のハッシュ"
     integer occurrence_no "同じ内容の何件目か"
     date date "明細の日付"
@@ -40,43 +38,39 @@ erDiagram
     text description "摘要"
     bigint amount "円"
     text type "expense / income"
-    boolean excluded "集計から外すか"
+    boolean is_excluded "集計から外すか"
+    bigint event_id FK
+    text event_review_status "auto / confirmed / needs_review"
   }
-  dim_accounts {
+  accounts {
     bigint id PK
     text institution_name "金融機関名"
     text name "口座名"
   }
-  dim_categories {
+  categories {
     bigint id PK
     text category "食費など"
     text subcategory "食料品など"
   }
-  dim_labels {
+  events {
     bigint id PK
-    text name "旅行、京都旅行など"
-    bigint parent_id FK "親ラベル"
-    boolean is_defined "一覧に載っているか"
+    text name "京都旅行など"
+    text kind "旅行、飲み会など"
   }
-  bridge_transaction_labels {
-    bigint transaction_id PK,FK
-    bigint label_id PK,FK
-    text status "auto / confirmed / needs_review"
-  }
-  fact_monthly_summaries {
+  mf_monthly_totals {
     text month PK "YYYY-MM"
     text type PK "expense / income"
     text category PK
     bigint amount "円"
-    bigint ingestion_id FK
+    bigint raw_export_id FK
   }
 ```
 
-PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列。PKが複数の列に付く表は、その組み合わせで1行に決まる。
+PKは行を1つに決める列、FKはほかの表の行を指す列。PKが複数の列に付く表は、その組み合わせで1行に決まる。
 
 ## 表
 
-### ingestions
+### raw_exports
 
 1行＝1回の受信。Museから届いた本文の原本で、集計に使う表は、採用した受信から作り直せるようにする。
 
@@ -95,14 +89,14 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 
 `export_id`以降の4列は、`rejected`のときだけ空にできる。形式が壊れていて読み取れないことがあるため。
 
-### fact_transactions
+### transactions
 
 1行＝1明細。集計で足し算する金額を持つ、中心の表。
 
 | カラム | 意図 |
 |---|---|
 | `id` | DB内で行を指すための番号。取り込み直すと変わる |
-| `ingestion_id` | どの受信で入った明細か |
+| `raw_export_id` | どの受信で入った明細か |
 | `content_hash` | 日付、金融機関、口座、摘要、金額、種別から作るハッシュ。MFの明細にIDがないため、代わりに使う |
 | `occurrence_no` | 内容がまったく同じ明細の中で何件目か。ほとんどの明細は1。同じ日に同じ店で500円を2回払うと、1件目が1、2件目が2になる |
 | `date` | MFに載っている明細の日付 |
@@ -111,13 +105,15 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `description` | 店名など。種類が多く、別の表に分けても集計の役に立たないため、この表に直接持つ |
 | `amount` | 円の整数。支出か収入かは、符号ではなく`type`で表す。負の金額もありうる |
 | `type` | お金の向き。`expense`は支出、`income`は収入 |
-| `excluded` | 二重計上などで集計から外す明細か |
+| `is_excluded` | この明細を集計から外すか。口座間の移動やチャージなど、支出でも収入でもないものは`true` |
+| `event_id` | どの出来事の明細か。なければ空。合計が重複しないよう、1明細に1つまで |
+| `event_review_status` | `event_id`の確かさ。`auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち。`event_id`が空なら空 |
 
 `content_hash`と`occurrence_no`の組は重複できない。
 
-口座Aから口座Bへ移したお金は、支出でも収入でもないため、集計に入れない。MFが振替と判定した明細は、Museから届かないので、この表にも入らない。振替と判定されず、Aの支出とBの収入として届いたときは、行は残し、Museが両方に`excluded`を指定して集計から外す。
+口座Aから口座Bへ移したお金は、支出でも収入でもないため、集計に入れない。MFが振替と判定した明細は、Museから届かないので、この表にも入らない。振替と判定されず、Aの支出とBの収入として届いたときは、行は残し、両方の`is_excluded`を`true`にして集計から外す。
 
-### dim_accounts
+### accounts
 
 1行＝1口座。
 
@@ -127,7 +123,7 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `institution_name` | 銀行やカード会社の名前 |
 | `name` | 口座の名前。金融機関名との組で重複を禁じる |
 
-### dim_categories
+### categories
 
 1行＝カテゴリとサブカテゴリの組み合わせ1つ。
 
@@ -137,28 +133,17 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 | `category` | MFの大分類。円グラフの1切れになる |
 | `subcategory` | MFの中分類。大分類をクリックしたときの内訳に使う |
 
-### dim_labels
+### events
 
-1行＝1ラベル（`extra_label`）。
+1行＝1回きりの出来事。
 
 | カラム | 意図 |
 |---|---|
 | `id` | DB内で行を指すための番号 |
-| `name` | ラベルの名前。重複できない |
-| `parent_id` | 親ラベルの`id`。「京都旅行」の親は「旅行」。最上位なら空 |
-| `is_defined` | Museのラベル一覧に載っているか。`false`は、一覧にないのに明細で使われたラベル |
+| `name` | 出来事の名前。重複できない。毎年あるものは「忘年会2026」のように区別する |
+| `kind` | 出来事の種類。「旅行全体」のように、同じ種類をまとめて集計するときに使う |
 
-### bridge_transaction_labels
-
-1行＝「この明細に、このラベル」の組み合わせ1つ。明細とラベルは多対多なので、間に置く。
-
-| カラム | 意図 |
-|---|---|
-| `transaction_id` | どの明細か |
-| `label_id` | どのラベルか |
-| `status` | `auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち |
-
-### fact_monthly_summaries
+### mf_monthly_totals
 
 1行＝月×収支×カテゴリ。MFが計算した金額で、明細が揃わない月の表示と検算に使う。
 
@@ -166,9 +151,9 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 |---|---|
 | `month` | 対象の月（`YYYY-MM`） |
 | `type` | 支出か収入か |
-| `category` | カテゴリ名。サブカテゴリがないため、`dim_categories`にはつながず文字で持つ |
+| `category` | カテゴリ名。サブカテゴリがないため、`categories`にはつながず文字で持つ |
 | `amount` | その月、そのカテゴリの合計（円） |
-| `ingestion_id` | どの受信で入った値か |
+| `raw_export_id` | どの受信で入った値か |
 
 ## ビュー
 
@@ -176,6 +161,5 @@ PKは行を1つに決める列、FKはほかの表か同じ表の行を指す列
 
 | ビュー | 内容 |
 |---|---|
-| `v_transactions` | 明細に口座とカテゴリの名前を付け、`excluded`の明細を抜いたもの。明細からの集計はここから始める |
-| `v_label_tree` | ラベルと、その全子孫（自分を含む）の組。「旅行」で「京都旅行」の明細も集めるために使う |
-| `v_monthly_categories` | 月×収支×カテゴリの金額。月と収支ごとに出どころを選び、`source`で示す。`detail`は明細が揃っている、`summary`は揃わないためMFの月次集計で代用（`excluded`は反映されない）、`partial`は月次集計もなく届いた明細だけ |
+| `included_transactions` | 集計に含める明細。口座とカテゴリの名前を付け、`is_excluded`が`true`の明細を抜いてある。イベントの名前と種類も付く。明細からの集計はここから始める |
+| `monthly_category_totals` | 月×収支×カテゴリの金額。月と収支ごとに出どころを選び、`source`で示す。`detail`は明細が揃っている、`summary`は揃わないためMFの月次集計で代用（`is_excluded`は反映されない）、`partial`は月次集計もなく届いた明細だけ |
