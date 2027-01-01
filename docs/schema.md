@@ -50,13 +50,13 @@ erDiagram
   }
   categories {
     bigint id PK
-    text category "食費など"
-    text subcategory "食料品など"
+    text category "例: 食費"
+    text subcategory "例: 食料品"
   }
   events {
     bigint id PK
-    text name "京都旅行など"
-    text kind "旅行、飲み会など"
+    text name "例: 京都旅行"
+    text kind "例: 旅行"
   }
   mf_monthly_totals {
     text month PK "YYYY-MM"
