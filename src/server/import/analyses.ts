@@ -9,10 +9,10 @@ export async function importAnalyses(
   { analyses }: Pick<ExportPayload, "analyses">,
 ) {
   await db.execute(sql`
-    insert into analyses (raw_export_id, period_from, period_to, markdown)
-    select ${rawExportId}, "from", "to", markdown
+    insert into analyses (raw_export_id, period_from, period_to, body)
+    select ${rawExportId}, "from", "to", body
     from jsonb_to_recordset(${JSON.stringify(analyses)}::jsonb) as incoming(
-      "from" date, "to" date, markdown text
+      "from" date, "to" date, body text
     )
   `);
 }

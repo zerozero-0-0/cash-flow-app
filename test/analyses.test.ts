@@ -19,7 +19,7 @@ it("分析文は、1回の受信に期間が違えば複数、同じ期間なら
   const add = (periodFrom: string) =>
     testDb.db
       .insert(schema.analyses)
-      .values({ rawExportId, periodFrom, periodTo: "2026-12-20", markdown: "架空の分析" });
+      .values({ rawExportId, periodFrom, periodTo: "2026-12-20", body: "架空の分析" });
   await add("2026-12-14");
   await add("2026-12-01");
   await expect(add("2026-12-01")).rejects.toMatchObject({

@@ -11,8 +11,8 @@ const problems = (input: unknown) =>
   exportPayloadSchema.safeParse(input).error?.issues.map((issue) => issue.path.join(".")) ?? [];
 
 it("仕様書の例を受け入れる", () => {
-  const markdown = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
-  const example = /```json\n(.*?)```/s.exec(markdown)![1]!;
+  const body = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
+  const example = /```json\n(.*?)```/s.exec(body)![1]!;
   expect(problems(JSON.parse(example))).toEqual([]);
 });
 
@@ -52,7 +52,7 @@ it.each([
   ],
   [
     "書き出した日より後の分析",
-    payload({ analyses: [{ from: "2026-12-14", to: "2026-12-21", markdown: "架空" }] }),
+    payload({ analyses: [{ from: "2026-12-14", to: "2026-12-21", body: "架空" }] }),
     "analyses.0",
   ],
   [
@@ -152,16 +152,16 @@ it.each([
   ],
   [
     "逆転した分析期間",
-    payload({ analyses: [{ from: "2026-12-20", to: "2026-12-14", markdown: "架空" }] }),
+    payload({ analyses: [{ from: "2026-12-20", to: "2026-12-14", body: "架空" }] }),
     "analyses.0",
   ],
   [
     "同じ期間の分析文",
     payload({
-      analyses: ["架空1", "架空2"].map((markdown) => ({
+      analyses: ["架空1", "架空2"].map((body) => ({
         from: "2026-12-14",
         to: "2026-12-20",
-        markdown,
+        body,
       })),
     }),
     "analyses.1",

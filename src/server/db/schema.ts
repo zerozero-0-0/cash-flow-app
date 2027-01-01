@@ -161,7 +161,8 @@ export const analyses = pgTable(
       .references(() => rawExports.id),
     periodFrom: date("period_from").notNull(),
     periodTo: date("period_to").notNull(),
-    markdown: text().notNull(),
+    /** 分析の本文。Museが書いたMarkdownの文章 */
+    body: text().notNull(),
   },
   (table) => [
     unique("analyses_period_key").on(table.rawExportId, table.periodFrom, table.periodTo),

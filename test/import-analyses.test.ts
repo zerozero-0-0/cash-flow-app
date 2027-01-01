@@ -26,13 +26,13 @@ async function receive(analyses: ExportPayload["analyses"]) {
 
 it("期間の違う分析文をまとめて保存し、書き直す前の分析文も残す", async () => {
   await receive([
-    { from: "2026-12-14", to: "2026-12-20", markdown: "架空の週の分析" },
-    { from: "2026-11-01", to: "2026-11-30", markdown: "架空の月の分析" },
+    { from: "2026-12-14", to: "2026-12-20", body: "架空の週の分析" },
+    { from: "2026-11-01", to: "2026-11-30", body: "架空の月の分析" },
   ]);
-  await receive([{ from: "2026-12-14", to: "2026-12-20", markdown: "書き直した分析" }]);
+  await receive([{ from: "2026-12-14", to: "2026-12-20", body: "書き直した分析" }]);
   await receive([]);
   const { rows } = await testDb.db.execute(sql`
-    select raw_export_id::int, period_from::text, period_to::text, markdown
+    select raw_export_id::int, period_from::text, period_to::text, body
     from analyses order by raw_export_id, period_from
   `);
   expect(rows.map((row) => Object.values(row))).toEqual([
