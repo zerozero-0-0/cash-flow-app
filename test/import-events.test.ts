@@ -123,4 +123,6 @@ it("確定した判断の明細が見つからなければ知らせる", async (
     ],
   });
   expect(result.missingTransactionIds).toEqual([unknown]);
+  // 明細がまだなくても、届いたイベントは残す
+  expect(await eventNames()).toEqual(["京都旅行"]);
 });
