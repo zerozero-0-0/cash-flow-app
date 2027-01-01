@@ -103,7 +103,11 @@ it.each([
     payload({ transactions: [transaction({ date: "2026-11-30" })] }),
     "transactions.0.date",
   ],
-  ["同じidの明細", payload({ transactions: [transaction(), transaction()] }), "transactions.1.id"],
+  [
+    "内容が同じ2件目なのに、1件目と同じid",
+    payload({ transactions: [transaction(), transaction()] }),
+    "transactions.1.id",
+  ],
   [
     "同じ名前のイベント",
     payload({
