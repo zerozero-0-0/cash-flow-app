@@ -24,3 +24,8 @@ export async function addRawExport(
     .returning();
   return row!.id;
 }
+
+export async function addEvent(db: Db, name: string, kind: string) {
+  const [row] = await db.insert(schema.events).values({ name, kind }).returning();
+  return row!.id;
+}
