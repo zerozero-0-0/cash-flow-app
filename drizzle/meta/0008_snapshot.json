@@ -94,8 +94,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "markdown": {
-          "name": "markdown",
+        "body": {
+          "name": "body",
           "type": "text",
           "primaryKey": false,
           "notNull": true

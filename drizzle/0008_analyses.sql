@@ -3,7 +3,7 @@ CREATE TABLE "analyses" (
 	"raw_export_id" bigint NOT NULL,
 	"period_from" date NOT NULL,
 	"period_to" date NOT NULL,
-	"markdown" text NOT NULL,
+	"body" text NOT NULL,
 	CONSTRAINT "analyses_period_key" UNIQUE("raw_export_id","period_from","period_to"),
 	CONSTRAINT "analyses_period_check" CHECK ("analyses"."period_from" <= "analyses"."period_to")
 );

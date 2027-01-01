@@ -56,7 +56,7 @@ const shape = z.strictObject({
   events: z.array(z.strictObject({ name, kind: name })),
   annotations: z.array(annotation),
   mf_monthly_totals: z.array(mfMonthlyTotal),
-  analyses: z.array(z.strictObject({ from: date, to: date, markdown: text.min(1) })),
+  analyses: z.array(z.strictObject({ from: date, to: date, body: text.min(1) })),
 });
 
 /** Museのスクリプトが送るJSON。仕様は docs/export-format.md */
