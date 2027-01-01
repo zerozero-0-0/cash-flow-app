@@ -1,8 +1,6 @@
 CREATE TABLE "transactions" (
-	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "transactions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"id" uuid PRIMARY KEY NOT NULL,
 	"raw_export_id" bigint NOT NULL,
-	"content_hash" text NOT NULL,
-	"occurrence_no" integer NOT NULL,
 	"date" date NOT NULL,
 	"account_id" bigint NOT NULL,
 	"category_id" bigint NOT NULL,
@@ -12,9 +10,7 @@ CREATE TABLE "transactions" (
 	"is_excluded" boolean DEFAULT false NOT NULL,
 	"event_id" bigint,
 	"is_event_confirmed" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "transactions_content_key" UNIQUE("content_hash","occurrence_no"),
-	CONSTRAINT "transactions_type_check" CHECK ("transactions"."type" in ('expense', 'income')),
-	CONSTRAINT "transactions_occurrence_no_check" CHECK ("transactions"."occurrence_no" >= 1)
+	CONSTRAINT "transactions_type_check" CHECK ("transactions"."type" in ('expense', 'income'))
 );
 --> statement-breakpoint
 ALTER TABLE "transactions" ADD CONSTRAINT "transactions_raw_export_id_raw_exports_id_fk" FOREIGN KEY ("raw_export_id") REFERENCES "public"."raw_exports"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
