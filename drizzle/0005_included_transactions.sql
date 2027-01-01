@@ -13,8 +13,7 @@ SELECT
 	accounts.institution_name,
 	accounts.name AS account_name,
 	events.name AS event_name,
-	events.kind AS event_kind,
-	transactions.event_review_status
+	events.kind AS event_kind
 FROM transactions
 JOIN categories ON categories.id = transactions.category_id
 JOIN accounts ON accounts.id = transactions.account_id
