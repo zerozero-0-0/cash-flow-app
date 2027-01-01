@@ -57,6 +57,7 @@ pnpm dev          # http://localhost:5173
 
 ## 文書
 
+- [運用の方針](docs/operations.md)
 - [受け渡しJSONの仕様](docs/ingest-contract.md)
 - [サーバーへの配置と運用](docs/deploy.md)
 - [設計判断の記録（ADR）](docs/adr/)
