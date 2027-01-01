@@ -1,0 +1,114 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { exportPayloadSchema } from "../src/shared/export-payload.ts";
+import { payload, transaction, transactionId } from "./helpers/payload.ts";
+
+/** 問題のあった場所の一覧。なければ空 */
+const problems = (input: unknown) =>
+  exportPayloadSchema.safeParse(input).error?.issues.map((issue) => issue.path.join(".")) ?? [];
+
+it("仕様書の例を受け入れる", () => {
+  const markdown = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
+  const example = /```json\n(.*?)```/s.exec(markdown)![1]!;
+  expect(problems(JSON.parse(example))).toEqual([]);
+});
+
+it("送る期間より古い明細にも、判断を付けられる", () => {
+  const input = payload({
+    events: [{ name: "京都旅行", kind: "旅行" }],
+    annotations: [
+      { transaction_id: transactionId(99), event: "京都旅行", is_event_confirmed: true },
+    ],
+  });
+  expect(problems(input)).toEqual([]);
+});
+
+it.each([
+  ["知らない項目", { ...payload(), comment: "おまけ" }, ""],
+  ["項目の欠落", { ...payload(), events: undefined }, "events"],
+  ["別の版", { ...payload(), schema_version: 2 }, "schema_version"],
+  ["時差のない日時", payload({ exported_at: "2026-12-20T21:00:00" }), "exported_at"],
+  [
+    "小数の金額",
+    payload({ transactions: [transaction({ amount: 10.5 })] }),
+    "transactions.0.amount",
+  ],
+  [
+    "実在しない日付",
+    payload({
+      range: { from: "2026-01-01", to: "2026-12-20" },
+      transactions: [transaction({ date: "2026-02-30" })],
+    }),
+    "transactions.0.date",
+  ],
+  [
+    "NUL文字",
+    payload({ transactions: [transaction({ description: "\0" })] }),
+    "transactions.0.description",
+  ],
+  [
+    "逆転した期間",
+    payload({ range: { from: "2026-12-20", to: "2026-12-01" }, transactions: [] }),
+    "range",
+  ],
+  [
+    "書き出した日より後の期間",
+    payload({ range: { from: "2026-12-01", to: "2026-12-21" } }),
+    "range",
+  ],
+  [
+    "期間外の明細",
+    payload({ transactions: [transaction({ date: "2026-11-30" })] }),
+    "transactions.0.date",
+  ],
+  ["同じidの明細", payload({ transactions: [transaction(), transaction()] }), "transactions.1"],
+  [
+    "同じ名前のイベント",
+    payload({
+      events: [
+        { name: "京都旅行", kind: "旅行" },
+        { name: "京都旅行", kind: "国内旅行" },
+      ],
+    }),
+    "events.1",
+  ],
+  [
+    "一覧にないイベント",
+    payload({
+      annotations: [
+        { transaction_id: transactionId(1), event: "京都 旅行", is_event_confirmed: false },
+      ],
+    }),
+    "annotations.0.event",
+  ],
+  [
+    "同じ明細への2つの判断",
+    payload({
+      annotations: [true, false].map((confirmed) => ({
+        transaction_id: transactionId(1),
+        event: null,
+        is_event_confirmed: confirmed,
+      })),
+    }),
+    "annotations.1",
+  ],
+  [
+    "同じ月次集計",
+    payload({
+      mf_monthly_totals: [1, 2].map((amount) => ({
+        month: "2026-11",
+        type: "expense" as const,
+        category: "食費",
+        amount,
+      })),
+    }),
+    "mf_monthly_totals.1",
+  ],
+  [
+    "逆転した分析期間",
+    payload({ analysis: { from: "2026-12-20", to: "2026-12-14", markdown: "架空" } }),
+    "analysis",
+  ],
+])("%sを拒む", (_name, input, path) => {
+  expect(problems(input)).toEqual([path]);
+});

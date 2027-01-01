@@ -1,0 +1,102 @@
+import { z } from "zod";
+import { toJstDate } from "./date.ts";
+
+const text = z
+  .string()
+  .refine((s) => !s.includes("\0") && s.isWellFormed(), "PostgreSQLに保存できない文字があります");
+const name = text.min(1);
+const date = z.iso.date();
+const yen = z.int();
+const type = z.enum(["expense", "income"]);
+const transactionId = z.uuid({ version: "v5" });
+
+const transaction = z.strictObject({
+  id: transactionId,
+  date,
+  institution_name: name,
+  account_name: name,
+  description: text,
+  amount: yen,
+  type,
+  category: name,
+  subcategory: name,
+  is_excluded: z.boolean(),
+});
+
+const annotation = z.strictObject({
+  transaction_id: transactionId,
+  event: name.nullable(),
+  is_event_confirmed: z.boolean(),
+});
+
+const mfMonthlyTotal = z.strictObject({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "YYYY-MM形式で指定してください"),
+  type,
+  category: name,
+  amount: yen,
+});
+
+const shape = z.strictObject({
+  schema_version: z.literal(1),
+  export_id: name,
+  exported_at: z.iso.datetime({ offset: true }),
+  script_sha256: z.string().regex(/^[0-9a-f]{64}$/, "SHA-256の16進64文字で指定してください"),
+  range: z.strictObject({ from: date, to: date }),
+  transactions: z.array(transaction),
+  events: z.array(z.strictObject({ name, kind: name })),
+  annotations: z.array(annotation),
+  mf_monthly_totals: z.array(mfMonthlyTotal),
+  analysis: z.strictObject({ from: date, to: date, markdown: name }).nullable(),
+});
+
+/** Museのスクリプトが送るJSON。仕様は docs/export-format.md */
+export const exportPayloadSchema = shape.superRefine((payload, ctx) => {
+  // エラーは通知やログにも出るため、店名などの値を含めず、場所だけを示す
+  const report = (message: string, ...path: (string | number)[]) =>
+    ctx.addIssue({ code: "custom", message, path });
+  const reportDuplicates = (field: string, keys: string[]) => {
+    const seen = new Set<string>();
+    keys.forEach((key, index) => {
+      if (seen.has(key)) report("同じものが2回あります", field, index);
+      seen.add(key);
+    });
+  };
+  const { range, transactions, events, annotations, mf_monthly_totals, analysis } = payload;
+
+  if (range.from > range.to) report("fromがtoより後です", "range");
+  if (range.to > toJstDate(new Date(payload.exported_at))) {
+    report("toが書き出した日より後です", "range");
+  }
+  if (analysis && analysis.from > analysis.to) report("fromがtoより後です", "analysis");
+
+  transactions.forEach((row, index) => {
+    if (row.date < range.from || row.date > range.to) {
+      report("rangeの範囲外の明細です", "transactions", index, "date");
+    }
+  });
+  const eventNames = new Set(events.map((event) => event.name));
+  annotations.forEach(({ event }, index) => {
+    if (event !== null && !eventNames.has(event)) {
+      report("eventsにないイベントです", "annotations", index, "event");
+    }
+  });
+
+  reportDuplicates(
+    "transactions",
+    transactions.map(({ id }) => id),
+  );
+  reportDuplicates(
+    "events",
+    events.map((event) => event.name),
+  );
+  reportDuplicates(
+    "annotations",
+    annotations.map((row) => row.transaction_id),
+  );
+  reportDuplicates(
+    "mf_monthly_totals",
+    mf_monthly_totals.map((row) => JSON.stringify([row.month, row.type, row.category])),
+  );
+});
+
+export type ExportPayload = z.infer<typeof exportPayloadSchema>;
