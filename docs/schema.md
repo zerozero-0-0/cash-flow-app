@@ -14,6 +14,7 @@ erDiagram
   accounts ||--o{ transactions : "口座"
   categories ||--o{ transactions : "カテゴリ"
   events |o--o{ transactions : "出来事"
+  raw_exports ||--o{ mf_monthly_totals : "受信した集計"
   raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -54,9 +55,16 @@ erDiagram
     text name "例: 京都旅行"
     text kind "例: 旅行"
   }
+  mf_monthly_totals {
+    text month PK "YYYY-MM"
+    text type PK "expense / income"
+    text category PK
+    bigint amount "円"
+    bigint raw_export_id FK
+  }
 ```
 
-PKは行を1つに決める列、FKはほかの表の行を指す列。
+PKは行を1つに決める列、FKはほかの表の行を指す列。PKが複数の列に付く表は、その組み合わせで1行に決まる。
 
 ## 表
 
@@ -132,6 +140,18 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。
 | `id` | DB内で行を指すための番号 |
 | `name` | 出来事の名前。重複できない。毎年あるものは「忘年会2026」のように区別する |
 | `kind` | 出来事の種類。1つのイベントは1つの種類に属する。同じ種類のイベントをまとめて集計するために使う |
+
+### mf_monthly_totals
+
+1行＝月×収支×カテゴリ。MFが計算した金額で、明細が揃わない月の表示と検算に使う。
+
+| カラム | 意図 |
+|---|---|
+| `month` | 対象の月（`YYYY-MM`） |
+| `type` | 支出か収入か |
+| `category` | カテゴリ名。サブカテゴリがないため、`categories`にはつながず文字で持つ |
+| `amount` | その月、そのカテゴリの合計（円） |
+| `raw_export_id` | どの受信で入った値か |
 
 ## ビュー
 

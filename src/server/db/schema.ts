@@ -7,6 +7,7 @@ import {
   index,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -128,5 +129,24 @@ export const transactions = pgTable(
   (table) => [
     index("transactions_date_idx").on(table.date),
     check("transactions_type_check", sql`${table.type} in ('expense', 'income')`),
+  ],
+);
+
+/** 1行＝月×収支×カテゴリの合計1つ。MFの計算値で、明細が揃わない月の表示と検算に使う */
+export const mfMonthlyTotals = pgTable(
+  "mf_monthly_totals",
+  {
+    month: text().notNull(),
+    type: text({ enum: ["expense", "income"] }).notNull(),
+    category: text().notNull(),
+    amount: yen(),
+    rawExportId: bigint("raw_export_id", { mode: "number" })
+      .notNull()
+      .references(() => rawExports.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.month, table.type, table.category] }),
+    check("mf_monthly_totals_month_check", sql`${table.month} ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
+    check("mf_monthly_totals_type_check", sql`${table.type} in ('expense', 'income')`),
   ],
 );

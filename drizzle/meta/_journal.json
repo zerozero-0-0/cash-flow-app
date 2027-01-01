@@ -43,6 +43,13 @@
       "when": 1798791272963,
       "tag": "0005_included_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798791274096,
+      "tag": "0006_mf_monthly_totals",
+      "breakpoints": true
     }
   ]
 }

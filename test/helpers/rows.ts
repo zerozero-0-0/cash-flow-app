@@ -62,3 +62,12 @@ export async function addEvent(db: Db, name: string, kind: string) {
   const [row] = await db.insert(schema.events).values({ name, kind }).returning();
   return row!.id;
 }
+
+export const addMfMonthlyTotal = (
+  db: Db,
+  rawExportId: number,
+  month: string,
+  amount: number,
+  type: "expense" | "income" = "expense",
+) =>
+  db.insert(schema.mfMonthlyTotals).values({ month, type, category: "食費", amount, rawExportId });
