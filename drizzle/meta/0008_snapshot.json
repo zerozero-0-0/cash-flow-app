@@ -119,11 +119,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "analyses_raw_export_id_key": {
-          "name": "analyses_raw_export_id_key",
+        "analyses_period_key": {
+          "name": "analyses_period_key",
           "nullsNotDistinct": false,
           "columns": [
-            "raw_export_id"
+            "raw_export_id",
+            "period_from",
+            "period_to"
           ]
         }
       },

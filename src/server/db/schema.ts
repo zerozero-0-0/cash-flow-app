@@ -164,7 +164,7 @@ export const analyses = pgTable(
     markdown: text().notNull(),
   },
   (table) => [
-    unique("analyses_raw_export_id_key").on(table.rawExportId),
+    unique("analyses_period_key").on(table.rawExportId, table.periodFrom, table.periodTo),
     check("analyses_period_check", sql`${table.periodFrom} <= ${table.periodTo}`),
   ],
 );
