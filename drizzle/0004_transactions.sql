@@ -11,12 +11,10 @@ CREATE TABLE "transactions" (
 	"type" text NOT NULL,
 	"is_excluded" boolean DEFAULT false NOT NULL,
 	"event_id" bigint,
-	"event_review_status" text,
+	"is_event_confirmed" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "transactions_content_key" UNIQUE("content_hash","occurrence_no"),
 	CONSTRAINT "transactions_type_check" CHECK ("transactions"."type" in ('expense', 'income')),
-	CONSTRAINT "transactions_occurrence_no_check" CHECK ("transactions"."occurrence_no" >= 1),
-	CONSTRAINT "transactions_event_review_status_check" CHECK ("transactions"."event_review_status" in ('auto', 'confirmed', 'needs_review')),
-	CONSTRAINT "transactions_event_check" CHECK (("transactions"."event_id" is null) = ("transactions"."event_review_status" is null))
+	CONSTRAINT "transactions_occurrence_no_check" CHECK ("transactions"."occurrence_no" >= 1)
 );
 --> statement-breakpoint
 ALTER TABLE "transactions" ADD CONSTRAINT "transactions_raw_export_id_raw_exports_id_fk" FOREIGN KEY ("raw_export_id") REFERENCES "public"."raw_exports"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
