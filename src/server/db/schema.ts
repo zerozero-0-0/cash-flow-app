@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -46,4 +47,26 @@ export const rawExports = pgTable(
       sql`${table.rangeTo} <= (${table.exportedAt} at time zone 'Asia/Tokyo')::date`,
     ),
   ],
+);
+
+/** 1行＝1口座 */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: id(),
+    institutionName: text("institution_name").notNull(),
+    name: text().notNull(),
+  },
+  (table) => [unique("accounts_name_key").on(table.institutionName, table.name)],
+);
+
+/** 1行＝カテゴリとサブカテゴリの組み合わせ1つ */
+export const categories = pgTable(
+  "categories",
+  {
+    id: id(),
+    category: text().notNull(),
+    subcategory: text().notNull(),
+  },
+  (table) => [unique("categories_name_key").on(table.category, table.subcategory)],
 );
