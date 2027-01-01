@@ -1,23 +1,24 @@
 import type { ExportPayload } from "../../src/shared/export-payload.ts";
+import { transactionIds } from "../../src/shared/transaction-id.ts";
 
-export const transactionId = (n: number) =>
-  `00000000-0000-5000-8000-${String(n).padStart(12, "0")}`;
+type Transaction = ExportPayload["transactions"][number];
 
-export const transaction = (
-  values: Partial<ExportPayload["transactions"][number]> = {},
-): ExportPayload["transactions"][number] => ({
-  id: transactionId(1),
-  date: "2026-12-10",
-  institution_name: "みどり銀行",
-  account_name: "普通",
-  description: "架空食堂",
-  amount: 1800,
-  type: "expense",
-  category: "食費",
-  subcategory: "外食",
-  is_excluded: false,
-  ...values,
-});
+/** idは、同じ内容の1件目として計算する */
+export function transaction(values: Partial<Transaction> = {}): Transaction {
+  const content = {
+    date: "2026-12-10",
+    institution_name: "みどり銀行",
+    account_name: "普通",
+    description: "架空食堂",
+    amount: 1800,
+    type: "expense" as const,
+    category: "食費",
+    subcategory: "外食",
+    is_excluded: false,
+    ...values,
+  };
+  return { id: transactionIds([content])[0]!, ...content };
+}
 
 export const payload = (values: Partial<ExportPayload> = {}): ExportPayload => ({
   schema_version: 1,

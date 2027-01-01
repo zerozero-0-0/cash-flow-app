@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toJstDate } from "./date.ts";
+import { transactionIds } from "./transaction-id.ts";
 
 const text = z
   .string()
@@ -83,7 +84,9 @@ export const exportPayloadSchema = shape.transform((payload, ctx) => {
     if (to > exportedOn) report("toが書き出した日より後です", "analyses", index);
   });
 
+  const expectedIds = transactionIds(transactions);
   transactions.forEach((row, index) => {
+    if (row.id !== expectedIds[index]) report("idが内容と合いません", "transactions", index, "id");
     if (row.date < range.from || row.date > range.to) {
       report("rangeの範囲外の明細です", "transactions", index, "date");
     }
@@ -95,10 +98,6 @@ export const exportPayloadSchema = shape.transform((payload, ctx) => {
     }
   });
 
-  reportDuplicates(
-    "transactions",
-    transactions.map(({ id }) => id),
-  );
   reportDuplicates(
     "events",
     events.map((event) => event.name),
