@@ -4,11 +4,15 @@ import { toJstDate } from "./date.ts";
 const text = z
   .string()
   .refine((s) => !s.includes("\0") && s.isWellFormed(), "PostgreSQLに保存できない文字があります");
-const name = text.min(1);
-const date = z.iso.date();
+// 一意索引に入るので、PostgreSQLの索引の上限を超えない長さにする
+const name = text.min(1).max(200);
+const date = z.iso.date().refine((s) => s >= "2000-01-01", "2000年以降の日付にしてください");
 const yen = z.int();
 const type = z.enum(["expense", "income"]);
-const transactionId = z.uuid({ version: "v5" });
+// 大文字を許すと、DBでは同じIDなのに文字列では違い、重複を見逃す
+const transactionId = z
+  .uuid({ version: "v5" })
+  .refine((s) => s === s.toLowerCase(), "小文字で書いてください");
 
 const transaction = z.strictObject({
   id: transactionId,
@@ -46,12 +50,13 @@ const shape = z.strictObject({
   events: z.array(z.strictObject({ name, kind: name })),
   annotations: z.array(annotation),
   mf_monthly_totals: z.array(mfMonthlyTotal),
-  analysis: z.strictObject({ from: date, to: date, markdown: name }).nullable(),
+  analysis: z.strictObject({ from: date, to: date, markdown: text.min(1) }).nullable(),
 });
 
 /** Museのスクリプトが送るJSON。仕様は docs/export-format.md */
-export const exportPayloadSchema = shape.superRefine((payload, ctx) => {
-  // エラーは通知やログにも出るため、店名などの値を含めず、場所だけを示す
+// superRefineは形式が違っても実行され、壊れた日時で例外になるため、transformを使う
+export const exportPayloadSchema = shape.transform((payload, ctx) => {
+  // エラーは通知やログにも出すため、店名などの値を含めない
   const report = (message: string, ...path: (string | number)[]) =>
     ctx.addIssue({ code: "custom", message, path });
   const reportDuplicates = (field: string, keys: string[]) => {
@@ -97,6 +102,7 @@ export const exportPayloadSchema = shape.superRefine((payload, ctx) => {
     "mf_monthly_totals",
     mf_monthly_totals.map((row) => JSON.stringify([row.month, row.type, row.category])),
   );
+  return payload;
 });
 
 export type ExportPayload = z.infer<typeof exportPayloadSchema>;

@@ -23,7 +23,24 @@ it("送る期間より古い明細にも、判断を付けられる", () => {
   expect(problems(input)).toEqual([]);
 });
 
+it("期間の末日は、日本時間で書き出した日まで受け入れる", () => {
+  const range = { from: "2026-12-01", to: "2026-12-21" };
+  expect(problems(payload({ range, exported_at: "2026-12-20T15:00:00Z" }))).toEqual([]);
+  expect(problems(payload({ range, exported_at: "2026-12-20T14:59:59Z" }))).toEqual(["range"]);
+});
+
 it.each([
+  [
+    "明細の中の知らない項目",
+    payload({ transactions: [{ ...transaction(), memo: "" } as never] }),
+    "transactions.0",
+  ],
+  ["日時でない文字列", payload({ exported_at: "abc" }), "exported_at"],
+  [
+    "大文字のid",
+    payload({ transactions: [transaction({ id: "00000000-0000-5000-8000-00000000000A" })] }),
+    "transactions.0.id",
+  ],
   ["知らない項目", { ...payload(), comment: "おまけ" }, ""],
   ["項目の欠落", { ...payload(), events: undefined }, "events"],
   ["別の版", { ...payload(), schema_version: 2 }, "schema_version"],
