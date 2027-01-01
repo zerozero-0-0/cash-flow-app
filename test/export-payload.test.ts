@@ -123,8 +123,19 @@ it.each([
   ],
   [
     "逆転した分析期間",
-    payload({ analysis: { from: "2026-12-20", to: "2026-12-14", markdown: "架空" } }),
-    "analysis",
+    payload({ analyses: [{ from: "2026-12-20", to: "2026-12-14", markdown: "架空" }] }),
+    "analyses.0",
+  ],
+  [
+    "同じ期間の分析文",
+    payload({
+      analyses: ["架空1", "架空2"].map((markdown) => ({
+        from: "2026-12-14",
+        to: "2026-12-20",
+        markdown,
+      })),
+    }),
+    "analyses.1",
   ],
 ])("%sを拒む", (_name, input, path) => {
   expect(problems(input)).toEqual([path]);

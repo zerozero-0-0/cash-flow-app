@@ -29,6 +29,6 @@ export const payload = (values: Partial<ExportPayload> = {}): ExportPayload => (
   events: [],
   annotations: [],
   mf_monthly_totals: [],
-  analysis: null,
+  analyses: [],
   ...values,
 });

@@ -50,7 +50,7 @@ const shape = z.strictObject({
   events: z.array(z.strictObject({ name, kind: name })),
   annotations: z.array(annotation),
   mf_monthly_totals: z.array(mfMonthlyTotal),
-  analysis: z.strictObject({ from: date, to: date, markdown: text.min(1) }).nullable(),
+  analyses: z.array(z.strictObject({ from: date, to: date, markdown: text.min(1) })),
 });
 
 /** Museのスクリプトが送るJSON。仕様は docs/export-format.md */
@@ -66,13 +66,15 @@ export const exportPayloadSchema = shape.transform((payload, ctx) => {
       seen.add(key);
     });
   };
-  const { range, transactions, events, annotations, mf_monthly_totals, analysis } = payload;
+  const { range, transactions, events, annotations, mf_monthly_totals, analyses } = payload;
 
   if (range.from > range.to) report("fromがtoより後です", "range");
   if (range.to > toJstDate(new Date(payload.exported_at))) {
     report("toが書き出した日より後です", "range");
   }
-  if (analysis && analysis.from > analysis.to) report("fromがtoより後です", "analysis");
+  analyses.forEach(({ from, to }, index) => {
+    if (from > to) report("fromがtoより後です", "analyses", index);
+  });
 
   transactions.forEach((row, index) => {
     if (row.date < range.from || row.date > range.to) {
@@ -101,6 +103,10 @@ export const exportPayloadSchema = shape.transform((payload, ctx) => {
   reportDuplicates(
     "mf_monthly_totals",
     mf_monthly_totals.map((row) => JSON.stringify([row.month, row.type, row.category])),
+  );
+  reportDuplicates(
+    "analyses",
+    analyses.map(({ from, to }) => `${from}/${to}`),
   );
   return payload;
 });
