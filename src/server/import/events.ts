@@ -22,7 +22,7 @@ export async function importEvents(
     select name, kind from ${incomingEvents}
     on conflict (name) do update set kind = excluded.kind
   `);
-  // 確定済みの明細は、確定した判断が届いたときだけ変える。
+  // 前回までに確定した明細は、今回も確定した判断が届いたときだけ変える。
   // 未確定の明細は、判断が届かなければイベントなしに戻す
   await db.execute(sql`
     update transactions
@@ -55,9 +55,9 @@ export async function importEvents(
     order by incoming.transaction_id
   `);
   return {
-    /** 確定済みなのに、確定した判断が届かなかった明細。元の判断のまま残した */
+    /** 前回までに確定したのに、今回は未確定で届いたか、届かなかった明細。確定した内容のまま残した */
     keptTransactionIds: kept.rows.map((row) => row.id),
-    /** 確定した判断の相手が見つからない明細。MFで内容が直されてidが変わると起きる */
+    /** 今回、確定した判断が届いたのに、DBにない明細。MFで内容が直されてidが変わると起きる */
     missingTransactionIds: missing.rows.map((row) => row.id),
   };
 }
