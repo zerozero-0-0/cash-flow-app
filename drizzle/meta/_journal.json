@@ -57,6 +57,13 @@
       "when": 1798791275199,
       "tag": "0007_monthly_category_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798791276360,
+      "tag": "0008_analyses",
+      "breakpoints": true
     }
   ]
 }

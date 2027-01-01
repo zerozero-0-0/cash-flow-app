@@ -15,6 +15,7 @@ erDiagram
   categories ||--o{ transactions : "カテゴリ"
   events |o--o{ transactions : "出来事"
   raw_exports ||--o{ mf_monthly_totals : "受信した集計"
+  raw_exports ||--o| analyses : "受信した分析文"
   raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -61,6 +62,13 @@ erDiagram
     text category PK
     bigint amount "円"
     bigint raw_export_id FK
+  }
+  analyses {
+    bigint id PK
+    bigint raw_export_id FK
+    date period_from "分析対象の初日"
+    date period_to "分析対象の末日"
+    text markdown "Museが書いた文章"
   }
 ```
 
@@ -152,6 +160,18 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。PKが複�
 | `category` | カテゴリ名。サブカテゴリがないため、`categories`にはつながず文字で持つ |
 | `amount` | その月、そのカテゴリの合計（円） |
 | `raw_export_id` | どの受信で入った値か |
+
+### analyses
+
+1行＝1回分の分析文。
+
+| カラム | 意図 |
+|---|---|
+| `id` | DB内で行を指すための番号 |
+| `raw_export_id` | どの受信に付いてきたか。1回の受信につき1件まで |
+| `period_from` | 分析の対象期間の初日 |
+| `period_to` | 分析の対象期間の末日 |
+| `markdown` | Museが書いた文章。数字の正しさは保証されないため、集計には使わない |
 
 ## ビュー
 

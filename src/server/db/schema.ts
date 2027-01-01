@@ -150,3 +150,21 @@ export const mfMonthlyTotals = pgTable(
     check("mf_monthly_totals_type_check", sql`${table.type} in ('expense', 'income')`),
   ],
 );
+
+/** 1行＝1回分の分析文 */
+export const analyses = pgTable(
+  "analyses",
+  {
+    id: id(),
+    rawExportId: bigint("raw_export_id", { mode: "number" })
+      .notNull()
+      .references(() => rawExports.id),
+    periodFrom: date("period_from").notNull(),
+    periodTo: date("period_to").notNull(),
+    markdown: text().notNull(),
+  },
+  (table) => [
+    unique("analyses_raw_export_id_key").on(table.rawExportId),
+    check("analyses_period_check", sql`${table.periodFrom} <= ${table.periodTo}`),
+  ],
+);
