@@ -32,8 +32,8 @@ erDiagram
   }
   events {
     bigint id PK
-    text name "京都旅行など"
-    text kind "旅行、飲み会など"
+    text name "例: 京都旅行"
+    text kind "例: 旅行"
   }
 ```
 
