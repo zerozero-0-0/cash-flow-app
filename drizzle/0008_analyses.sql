@@ -4,7 +4,7 @@ CREATE TABLE "analyses" (
 	"period_from" date NOT NULL,
 	"period_to" date NOT NULL,
 	"markdown" text NOT NULL,
-	CONSTRAINT "analyses_raw_export_id_key" UNIQUE("raw_export_id"),
+	CONSTRAINT "analyses_period_key" UNIQUE("raw_export_id","period_from","period_to"),
 	CONSTRAINT "analyses_period_check" CHECK ("analyses"."period_from" <= "analyses"."period_to")
 );
 --> statement-breakpoint

@@ -151,7 +151,7 @@ export const mfMonthlyTotals = pgTable(
   ],
 );
 
-/** 1行＝1回分の分析文 */
+/** 1行＝1つの期間の分析文 */
 export const analyses = pgTable(
   "analyses",
   {
@@ -164,7 +164,7 @@ export const analyses = pgTable(
     markdown: text().notNull(),
   },
   (table) => [
-    unique("analyses_raw_export_id_key").on(table.rawExportId),
+    unique("analyses_period_key").on(table.rawExportId, table.periodFrom, table.periodTo),
     check("analyses_period_check", sql`${table.periodFrom} <= ${table.periodTo}`),
   ],
 );

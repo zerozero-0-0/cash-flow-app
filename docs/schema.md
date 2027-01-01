@@ -15,7 +15,7 @@ erDiagram
   categories ||--o{ transactions : "カテゴリ"
   events |o--o{ transactions : "出来事"
   raw_exports ||--o{ mf_monthly_totals : "受信した集計"
-  raw_exports ||--o| analyses : "受信した分析文"
+  raw_exports ||--o{ analyses : "受信した分析文"
   raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -163,13 +163,13 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。PKが複�
 
 ### analyses
 
-1行＝1回分の分析文。
+1行＝1つの期間の分析文。書き直して送られた分も残るので、同じ期間のものは最後に届いた受信の分を表示する。
 
 | カラム | 意図 |
 |---|---|
 | `id` | DB内で行を指すための番号 |
-| `raw_export_id` | どの受信に付いてきたか。1回の受信につき1件まで |
-| `period_from` | 分析の対象期間の初日 |
+| `raw_export_id` | どの受信に付いてきたか。1回の受信に複数入るが、同じ期間は1件まで |
+| `period_from` | 分析の対象期間の初日。1週間、1か月など、長さは自由 |
 | `period_to` | 分析の対象期間の末日 |
 | `markdown` | Museが書いた文章。数字の正しさは保証されないため、集計には使わない |
 
