@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { exportPayloadSchema } from "../src/shared/export-payload.ts";
+import { transactionIds } from "../src/shared/transaction-id.ts";
 import { payload, transaction } from "./helpers/payload.ts";
 
 const transactionId = "00000000-0000-5000-8000-000000000001";
@@ -13,6 +14,12 @@ it("仕様書の例を受け入れる", () => {
   const markdown = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
   const example = /```json\n(.*?)```/s.exec(markdown)![1]!;
   expect(problems(JSON.parse(example))).toEqual([]);
+});
+
+it("内容が同じ明細も、何件目かで違うidなら受け入れる", () => {
+  const [first, second] = transactionIds([transaction(), transaction()]);
+  const transactions = [transaction({ id: first }), transaction({ id: second })];
+  expect(problems(payload({ transactions }))).toEqual([]);
 });
 
 it("送る期間より古い明細にも、判断を付けられる", () => {
