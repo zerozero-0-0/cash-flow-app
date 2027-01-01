@@ -32,6 +32,8 @@ const savedStatuses = async () =>
 const paths = ({ result }: Awaited<ReturnType<typeof receiveExport>>) =>
   (result as { problems: { path: string }[] }).problems.map((problem) => problem.path);
 
+const minutesLater = (minutes: number) => new Date(Date.now() + minutes * 60 * 1000).toISOString();
+
 const full: Partial<ExportPayload> = {
   events: [{ name: "京都旅行", kind: "旅行" }],
   annotations: [{ transaction_id: transaction().id, event: "京都旅行", is_event_confirmed: true }],
@@ -95,10 +97,26 @@ it("同じexport_idで内容が違えば拒否する", async () => {
   expect(await count("transactions")).toBe(1);
 });
 
+it("知らない項目の名前は、DBに保存できない文字を含んでいても、返事に出さずに拒否する", async () => {
+  const body = JSON.stringify({ ...payload(), "架空食堂\0\ud800": "" });
+  expect(await receiveExport(testDb.db, body)).toEqual({
+    status: "rejected",
+    result: { problems: [{ path: "", message: "知らない項目があります" }] },
+  });
+  expect(await savedStatuses()).toEqual(["rejected"]);
+});
+
 it("拒否されたら、同じexport_idで直して送り直せる", async () => {
-  await receive({ transactions: [transaction({ date: "2026-11-30" })] });
+  expect((await receive({ exported_at: minutesLater(60) })).status).toBe("rejected");
   expect((await receive()).status).toBe("accepted");
   expect(await savedStatuses()).toEqual(["rejected", "accepted"]);
+});
+
+it("保留中に同じ本文が届いたら保留と返し、内容が違えば拒否する", async () => {
+  const { result } = await receive();
+  await testDb.db.execute(sql`update raw_exports set status = 'held'`);
+  expect(await receive()).toEqual({ status: "held", result });
+  expect(paths(await receive({ transactions: [] }))).toEqual(["export_id"]);
 });
 
 it("取り込み済みのものより古いデータは拒否する", async () => {
@@ -112,9 +130,16 @@ it("取り込み済みのものより古いデータは拒否する", async () =
   expect(await count("transactions")).toBe(1);
 });
 
-it("未来の日時のデータは拒否する", async () => {
-  const exported_at = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  expect(paths(await receive({ exported_at }))).toEqual(["exported_at"]);
+it("新旧2つが同時に届いても、新しいほうが残る", async () => {
+  const older = { export_id: "older", exported_at: "2026-12-20T20:00:00+09:00", transactions: [] };
+  const [, newer] = await Promise.all([receive(older), receive()]);
+  expect(newer.status).toBe("accepted");
+  expect(await count("transactions")).toBe(1);
+});
+
+it("書き出した日時は、時計のずれとして10分先まで許す", async () => {
+  expect(paths(await receive({ exported_at: minutesLater(11) }))).toEqual(["exported_at"]);
+  expect((await receive({ exported_at: minutesLater(9) })).status).toBe("accepted");
 });
 
 it("途中で失敗したら、何も残さない", async () => {

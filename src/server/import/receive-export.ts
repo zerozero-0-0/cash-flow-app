@@ -75,9 +75,10 @@ function parse(body: string): { payload?: ExportPayload; problems: Problem[] } {
     return { problems: [{ path: "", message: "JSONとして読めません" }] };
   }
   const { data, error } = exportPayloadSchema.safeParse(json);
-  const problems = (error?.issues ?? []).map(({ path, message }) => ({
+  const problems = (error?.issues ?? []).map(({ code, path, message }) => ({
     path: path.join("."),
-    message,
+    // 元の文言には届いた項目名がそのまま入る。店名が漏れたり、DBに保存できない文字が混ざったりする
+    message: code === "unrecognized_keys" ? "知らない項目があります" : message,
   }));
   return { payload: data, problems };
 }
