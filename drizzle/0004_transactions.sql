@@ -1,0 +1,20 @@
+CREATE TABLE "transactions" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"raw_export_id" bigint NOT NULL,
+	"date" date NOT NULL,
+	"account_id" bigint NOT NULL,
+	"category_id" bigint NOT NULL,
+	"description" text NOT NULL,
+	"amount" bigint NOT NULL,
+	"type" text NOT NULL,
+	"is_excluded" boolean DEFAULT false NOT NULL,
+	"event_id" bigint,
+	"is_event_confirmed" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "transactions_type_check" CHECK ("transactions"."type" in ('expense', 'income'))
+);
+--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_raw_export_id_raw_exports_id_fk" FOREIGN KEY ("raw_export_id") REFERENCES "public"."raw_exports"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_category_id_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."events"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "transactions_date_idx" ON "transactions" USING btree ("date");

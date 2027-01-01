@@ -6,8 +6,14 @@ Museは、データを週1回送ってくるAIエージェント。MFは、そ�
 
 ## 全体図
 
+中心は`transactions`（明細）。ほかの表は、明細の出どころか、集計の切り口になる。
+
 ```mermaid
 erDiagram
+  raw_exports ||--o{ transactions : "受信した明細"
+  accounts ||--o{ transactions : "口座"
+  categories ||--o{ transactions : "カテゴリ"
+  events |o--o{ transactions : "出来事"
   raw_exports {
     bigint id PK
     timestamptz received_at "サーバーが受け取った日時"
@@ -19,6 +25,19 @@ erDiagram
     timestamptz exported_at "Museが書き出した日時"
     date range_from "対象期間の初日"
     date range_to "対象期間の末日"
+  }
+  transactions {
+    uuid id PK "内容から計算するID"
+    bigint raw_export_id FK
+    date date "明細の日付"
+    bigint account_id FK
+    bigint category_id FK
+    text description "摘要"
+    bigint amount "円"
+    text type "expense / income"
+    boolean is_excluded "集計から外すか"
+    bigint event_id FK
+    boolean is_event_confirmed "イベントを本人が確定したか"
   }
   accounts {
     bigint id PK
@@ -37,7 +56,7 @@ erDiagram
   }
 ```
 
-PKは行を1つに決める列。
+PKは行を1つに決める列、FKはほかの表の行を指す列。
 
 ## 表
 
@@ -59,6 +78,30 @@ PKは行を1つに決める列。
 | `range_to` | 対象期間の末日。採用すると、この期間の明細を丸ごと入れ替える |
 
 `export_id`以降の4列は、`rejected`のときだけ空にできる。形式が壊れていて読み取れないことがあるため。
+
+### transactions
+
+1行＝1明細。集計で足し算する金額を持つ、中心の表。
+
+| カラム | 意図 |
+|---|---|
+| `id` | 明細を1つに決めるID。MFの明細にIDがないため、内容から計算する（下で説明） |
+| `raw_export_id` | どの受信で入った明細か |
+| `date` | MFに載っている明細の日付 |
+| `account_id` | どの口座か |
+| `category_id` | どのカテゴリか |
+| `description` | 店名など。種類が多く、別の表に分けても集計の役に立たないため、この表に直接持つ |
+| `amount` | 円の整数。支出か収入かは、符号ではなく`type`で表す。負の金額もありうる |
+| `type` | お金の向き。`expense`は支出、`income`は収入 |
+| `is_excluded` | この明細を集計から外すか。支出でも収入でもないもの（口座間の移動、チャージ）と、二重計上になるもの（カードの引き落とし）は`true`。Museの判断ではなく、送信スクリプトの固定ルールで決める |
+| `event_id` | どの出来事の明細か。なければ空。合計が重複しないよう、1明細に1つまで |
+| `is_event_confirmed` | イベントの判断を本人が確定したか。確定したものは、Museの未確定の判断では変えない。`event_id`が空で`true`なら、「どのイベントでもない」と本人が決めた明細。未確定の明細もイベントの合計に入る |
+
+`id`は、日付、金融機関、口座、摘要、MFの元の金額、種別と、それらがすべて同じ明細の中で何件目かから計算する（UUID v5）。同じ日に同じ店で500円を2回払っても、何件目かが違うので別のIDになる。
+
+内容が同じなら、取り込み直しても同じIDになる。MFで摘要などが直されると、IDも変わる。カテゴリは後から直されるので、計算に使わない。作り方を変えると全明細のIDが変わり、確定済みのイベントとのつながりが切れるので、本番で使い始めたら変えない。
+
+口座Aから口座Bへ移したお金は、支出でも収入でもないため、集計に入れない。MFが振替と判定した明細は、Museから届かないので、この表にも入らない。振替と判定されず、Aの支出とBの収入として届いたときは、行は残し、両方の`is_excluded`を`true`にして集計から外す。
 
 ### accounts
 

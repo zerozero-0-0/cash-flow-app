@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Db } from "../../src/server/db/client.ts";
 import * as schema from "../../src/server/db/schema.ts";
 
@@ -23,6 +24,38 @@ export async function addRawExport(
     })
     .returning();
   return row!.id;
+}
+
+export async function addTransaction(
+  db: Db,
+  rawExportId: number,
+  values: { date: string; amount: number } & Partial<typeof schema.transactions.$inferInsert>,
+) {
+  const [account] = await db
+    .insert(schema.accounts)
+    .values({ institutionName: "みどり銀行", name: "普通" })
+    .onConflictDoUpdate({
+      target: [schema.accounts.institutionName, schema.accounts.name],
+      set: { name: "普通" },
+    })
+    .returning();
+  const [category] = await db
+    .insert(schema.categories)
+    .values({ category: "食費", subcategory: "食料品" })
+    .onConflictDoUpdate({
+      target: [schema.categories.category, schema.categories.subcategory],
+      set: { category: "食費" },
+    })
+    .returning();
+  await db.insert(schema.transactions).values({
+    rawExportId,
+    id: randomUUID(),
+    accountId: account!.id,
+    categoryId: category!.id,
+    description: "架空ストア",
+    type: "expense",
+    ...values,
+  });
 }
 
 export async function addEvent(db: Db, name: string, kind: string) {
