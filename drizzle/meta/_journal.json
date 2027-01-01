@@ -33,35 +33,35 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1798712233573,
+      "when": 1798791271556,
       "tag": "0004_transactions",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1798712234662,
+      "when": 1798791272963,
       "tag": "0005_included_transactions",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
-      "when": 1798712235862,
+      "when": 1798791274096,
       "tag": "0006_mf_monthly_totals",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "7",
-      "when": 1798712236889,
+      "when": 1798791275199,
       "tag": "0007_monthly_category_totals",
       "breakpoints": true
     },
     {
       "idx": 8,
       "version": "7",
-      "when": 1798712237916,
+      "when": 1798791276360,
       "tag": "0008_analyses",
       "breakpoints": true
     }

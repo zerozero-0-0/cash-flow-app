@@ -1,6 +1,6 @@
 {
-  "id": "a32383ba-ba99-49b4-9cd6-3b15c455fccf",
-  "prevId": "f475e9d7-9f51-4692-9488-331fb493baa7",
+  "id": "b310906e-b44a-4378-95f8-0b61e9ba4a94",
+  "prevId": "28c1add6-565e-42bb-a451-e57520aeba5d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -519,11 +519,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "event_review_status": {
-          "name": "event_review_status",
-          "type": "text",
+        "is_event_confirmed": {
+          "name": "is_event_confirmed",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -617,14 +618,6 @@
         "transactions_occurrence_no_check": {
           "name": "transactions_occurrence_no_check",
           "value": "\"transactions\".\"occurrence_no\" >= 1"
-        },
-        "transactions_event_review_status_check": {
-          "name": "transactions_event_review_status_check",
-          "value": "\"transactions\".\"event_review_status\" in ('auto', 'confirmed', 'needs_review')"
-        },
-        "transactions_event_check": {
-          "name": "transactions_event_check",
-          "value": "(\"transactions\".\"event_id\" is null) = (\"transactions\".\"event_review_status\" is null)"
         }
       },
       "isRLSEnabled": false
