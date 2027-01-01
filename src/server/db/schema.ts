@@ -5,13 +5,13 @@ import {
   check,
   date,
   index,
-  integer,
   jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
   unique,
+  uuid,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -92,18 +92,16 @@ export const events = pgTable(
 export const transactions = pgTable(
   "transactions",
   {
-    id: id(),
+    /**
+     * 内容から計算するID（UUID v5）。MFの明細にはIDがないため、自分で作る。
+     * 材料は、日付、金融機関、口座、摘要、金額、種別と、それらがすべて同じ明細の中で何件目か。
+     * 例: 同じ日に同じ店で500円を2回払うと、1件目と2件目で違うIDになる。
+     * 取り込み直しても同じIDになる。カテゴリは後から直されるので、材料に含めない
+     */
+    id: uuid().primaryKey(),
     rawExportId: bigint("raw_export_id", { mode: "number" })
       .notNull()
       .references(() => rawExports.id),
-    // MFの明細にはIDがないため、content_hashとoccurrence_noの組で1件を特定する。
-    // 例: 同じ日に同じ店で500円を2回払うと、内容がまったく同じ明細が2件届く。
-    //   1件目は (abc…, 1)、2件目は (abc…, 2) になる。
-    // occurrence_noがないと、2件目は1件目の重複とみなされて保存できない
-    /** 日付、金融機関、口座、摘要、金額、種別のハッシュ。カテゴリは後から直されるので含めない */
-    contentHash: text("content_hash").notNull(),
-    /** 内容がまったく同じ明細の中で何件目か。ほとんどの明細は1 */
-    occurrenceNo: integer("occurrence_no").notNull(),
     date: date().notNull(),
     accountId: bigint("account_id", { mode: "number" })
       .notNull()
@@ -129,10 +127,8 @@ export const transactions = pgTable(
     isEventConfirmed: boolean("is_event_confirmed").notNull().default(false),
   },
   (table) => [
-    unique("transactions_content_key").on(table.contentHash, table.occurrenceNo),
     index("transactions_date_idx").on(table.date),
     check("transactions_type_check", sql`${table.type} in ('expense', 'income')`),
-    check("transactions_occurrence_no_check", sql`${table.occurrenceNo} >= 1`),
   ],
 );
 
