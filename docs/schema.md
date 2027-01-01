@@ -27,8 +27,8 @@ erDiagram
   }
   categories {
     bigint id PK
-    text category "食費など"
-    text subcategory "食料品など"
+    text category "例: 食費"
+    text subcategory "例: 食料品"
   }
   events {
     bigint id PK
