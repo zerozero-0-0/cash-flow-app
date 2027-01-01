@@ -178,6 +178,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      hono:
+        specifier: ^5.0.7
+        version: 5.0.7
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1339,6 +1342,10 @@ packages:
   get-tsconfig@4.14.8:
     resolution: {integrity: sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==}
 
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
+    engines: {node: '>=22.12.0'}
+
   lefthook-android-arm64@2.3.3:
     resolution: {integrity: sha512-fISK31Qj9Tc1x4CeLMRkCqx3CThKE3VpNyPpv28FxOMl7atVmbJsrCNjAKBRt5TBrSVERzB7Vd3TC2iZcskT1A==}
     cpu: [arm64]
@@ -2358,6 +2365,8 @@ snapshots:
   get-tsconfig@4.14.8:
     dependencies:
       resolve-pkg-maps: 1.0.0
+
+  hono@5.0.7: {}
 
   lefthook-android-arm64@2.3.3:
     optional: true
