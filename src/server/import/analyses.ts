@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { ExportPayload } from "../../shared/export-payload.ts";
 import type { Db } from "../db/client.ts";
 
-/** 分析文を足す。同じ期間の古い分析文も消さずに残す */
+/** 今回届いた分析文を足す。前回までに届いた分析文は、期間が同じでも消さずに残す */
 export async function importAnalyses(
   db: Pick<Db, "execute">,
   rawExportId: number,

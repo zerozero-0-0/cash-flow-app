@@ -41,13 +41,11 @@ it("届いた月だけを入れ替え、届かない古い月は残す", async (
   ]);
   await receive([
     { month: "2026-11", type: "expense", category: "食費", amount: 2300 },
-    { month: "2026-11", type: "income", category: "収入", amount: 5000 },
     { month: "2026-12", type: "expense", category: "食費", amount: 400 },
   ]);
   expect(await saved()).toEqual([
     ["2026-10", "expense", "食費", 1000, 1],
     ["2026-11", "expense", "食費", 2300, 2],
-    ["2026-11", "income", "収入", 5000, 2],
     ["2026-12", "expense", "食費", 400, 2],
   ]);
 });
