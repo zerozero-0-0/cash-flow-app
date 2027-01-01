@@ -61,10 +61,10 @@ const shape = z.strictObject({
 
 /** Museのスクリプトが送るJSON。仕様は docs/export-format.md */
 // superRefineは形式が違っても実行され、壊れた日時で例外になるため、transformを使う
-export const exportPayloadSchema = shape.transform((payload, ctx) => {
+export const exportPayloadSchema = shape.transform((payload, context) => {
   // エラーは通知やログにも出すため、店名などの値を含めない
   const report = (message: string, ...path: (string | number)[]) =>
-    ctx.addIssue({ code: "custom", message, path });
+    context.addIssue({ code: "custom", message, path });
   const reportDuplicates = (field: string, keys: string[]) => {
     const seen = new Set<string>();
     keys.forEach((key, index) => {
