@@ -30,6 +30,19 @@ it("期間の末日は、日本時間で書き出した日まで受け入れる"
 });
 
 it.each([
+  ["2000年より前の日時", payload({ exported_at: "0999-01-01T00:00:00Z" }), "exported_at"],
+  [
+    "2000年より前の月",
+    payload({
+      mf_monthly_totals: [{ month: "1999-12", type: "expense", category: "食費", amount: 1 }],
+    }),
+    "mf_monthly_totals.0.month",
+  ],
+  [
+    "書き出した日より後の分析",
+    payload({ analyses: [{ from: "2026-12-14", to: "2026-12-21", markdown: "架空" }] }),
+    "analyses.0",
+  ],
   [
     "明細の中の知らない項目",
     payload({ transactions: [{ ...transaction(), memo: "" } as never] }),

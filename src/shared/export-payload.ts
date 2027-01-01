@@ -34,7 +34,10 @@ const annotation = z.strictObject({
 });
 
 const mfMonthlyTotal = z.strictObject({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "YYYY-MM形式で指定してください"),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "YYYY-MM形式で指定してください")
+    .refine((s) => s >= "2000-01", "2000年以降の月にしてください"),
   type,
   category: name,
   amount: yen,
@@ -43,7 +46,9 @@ const mfMonthlyTotal = z.strictObject({
 const shape = z.strictObject({
   schema_version: z.literal(1),
   export_id: name,
-  exported_at: z.iso.datetime({ offset: true }),
+  exported_at: z.iso
+    .datetime({ offset: true })
+    .refine((s) => s >= "2000", "2000年以降の日時にしてください"),
   script_sha256: z.string().regex(/^[0-9a-f]{64}$/, "SHA-256の16進64文字で指定してください"),
   range: z.strictObject({ from: date, to: date }),
   transactions: z.array(transaction),
@@ -69,11 +74,13 @@ export const exportPayloadSchema = shape.transform((payload, ctx) => {
   const { range, transactions, events, annotations, mf_monthly_totals, analyses } = payload;
 
   if (range.from > range.to) report("fromがtoより後です", "range");
-  if (range.to > toJstDate(new Date(payload.exported_at))) {
+  const exportedOn = toJstDate(new Date(payload.exported_at));
+  if (range.to > exportedOn) {
     report("toが書き出した日より後です", "range");
   }
   analyses.forEach(({ from, to }, index) => {
     if (from > to) report("fromがtoより後です", "analyses", index);
+    if (to > exportedOn) report("toが書き出した日より後です", "analyses", index);
   });
 
   transactions.forEach((row, index) => {
