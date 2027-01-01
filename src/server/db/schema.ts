@@ -77,7 +77,7 @@ export const events = pgTable(
   {
     id: id(),
     name: text().notNull(),
-    /** 出来事の種類（旅行、飲み会など）。「旅行全体」はこの列で絞る */
+    /** 出来事の種類（旅行、飲み会など）。同じ種類のイベントをまとめて集計するために使う */
     kind: text().notNull(),
   },
   (table) => [unique("events_name_key").on(table.name)],
