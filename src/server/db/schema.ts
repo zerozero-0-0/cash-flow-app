@@ -151,7 +151,7 @@ export const mfMonthlyTotals = pgTable(
   ],
 );
 
-/** 1行＝1回分の分析文 */
+/** 1行＝1つの期間の分析文 */
 export const analyses = pgTable(
   "analyses",
   {
