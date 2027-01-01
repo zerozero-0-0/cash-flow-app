@@ -356,36 +356,13 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "bigint",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "name": "transactions_id_seq",
-            "increment": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "startWith": "1",
-            "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
-          }
+          "notNull": true
         },
         "raw_export_id": {
           "name": "raw_export_id",
           "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_hash": {
-          "name": "content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurrence_no": {
-          "name": "occurrence_no",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -518,25 +495,12 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "transactions_content_key": {
-          "name": "transactions_content_key",
-          "columns": [
-            "content_hash",
-            "occurrence_no"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "transactions_type_check": {
           "name": "transactions_type_check",
           "value": "\"transactions\".\"type\" in ('expense', 'income')"
-        },
-        "transactions_occurrence_no_check": {
-          "name": "transactions_occurrence_no_check",
-          "value": "\"transactions\".\"occurrence_no\" >= 1"
         }
       },
       "isRLSEnabled": false
