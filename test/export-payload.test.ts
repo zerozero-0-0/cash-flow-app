@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { exportPayloadSchema } from "../src/shared/export-payload.ts";
-import { payload, transaction, transactionId } from "./helpers/payload.ts";
+import { transactionIds } from "../src/shared/transaction-id.ts";
+import { payload, transaction } from "./helpers/payload.ts";
+
+const transactionId = "00000000-0000-5000-8000-000000000001";
 
 /** 問題のあった場所の一覧。なければ空 */
 const problems = (input: unknown) =>
@@ -13,12 +16,16 @@ it("仕様書の例を受け入れる", () => {
   expect(problems(JSON.parse(example))).toEqual([]);
 });
 
+it("内容が同じ明細も、何件目かで違うidなら受け入れる", () => {
+  const [first, second] = transactionIds([transaction(), transaction()]);
+  const transactions = [transaction({ id: first }), transaction({ id: second })];
+  expect(problems(payload({ transactions }))).toEqual([]);
+});
+
 it("送る期間より古い明細にも、判断を付けられる", () => {
   const input = payload({
     events: [{ name: "京都旅行", kind: "旅行" }],
-    annotations: [
-      { transaction_id: transactionId(99), event: "京都旅行", is_event_confirmed: true },
-    ],
+    annotations: [{ transaction_id: transactionId, event: "京都旅行", is_event_confirmed: true }],
   });
   expect(problems(input)).toEqual([]);
 });
@@ -30,6 +37,11 @@ it("期間の末日は、日本時間で書き出した日まで受け入れる"
 });
 
 it.each([
+  [
+    "内容と合わないid",
+    payload({ transactions: [transaction({ id: transactionId })] }),
+    "transactions.0.id",
+  ],
   ["2000年より前の日時", payload({ exported_at: "0999-01-01T00:00:00Z" }), "exported_at"],
   [
     "2000年より前の月",
@@ -91,7 +103,7 @@ it.each([
     payload({ transactions: [transaction({ date: "2026-11-30" })] }),
     "transactions.0.date",
   ],
-  ["同じidの明細", payload({ transactions: [transaction(), transaction()] }), "transactions.1"],
+  ["同じidの明細", payload({ transactions: [transaction(), transaction()] }), "transactions.1.id"],
   [
     "同じ名前のイベント",
     payload({
@@ -106,7 +118,7 @@ it.each([
     "一覧にないイベント",
     payload({
       annotations: [
-        { transaction_id: transactionId(1), event: "京都 旅行", is_event_confirmed: false },
+        { transaction_id: transactionId, event: "京都 旅行", is_event_confirmed: false },
       ],
     }),
     "annotations.0.event",
@@ -115,7 +127,7 @@ it.each([
     "同じ明細への2つの判断",
     payload({
       annotations: [true, false].map((confirmed) => ({
-        transaction_id: transactionId(1),
+        transaction_id: transactionId,
         event: null,
         is_event_confirmed: confirmed,
       })),
