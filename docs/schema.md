@@ -39,7 +39,7 @@ erDiagram
     text type "expense / income"
     boolean is_excluded "集計から外すか"
     bigint event_id FK
-    text event_review_status "auto / confirmed / needs_review"
+    boolean is_event_confirmed "イベントを本人が確定したか"
   }
   accounts {
     bigint id PK
@@ -99,7 +99,7 @@ PKは行を1つに決める列、FKはほかの表の行を指す列。
 | `type` | お金の向き。`expense`は支出、`income`は収入 |
 | `is_excluded` | この明細を集計から外すか。支出でも収入でもないもの（口座間の移動、チャージ）と、二重計上になるもの（カードの引き落とし）は`true`。Museの判断ではなく、送信スクリプトの固定ルールで決める |
 | `event_id` | どの出来事の明細か。なければ空。合計が重複しないよう、1明細に1つまで |
-| `event_review_status` | `event_id`の確かさ。`auto`はMuseが付けた、`confirmed`は本人が確定した、`needs_review`は確認待ち。確認待ちの明細もイベントの合計に入る。`event_id`が空なら空 |
+| `is_event_confirmed` | イベントの判断を本人が確定したか。確定したものは、Museの未確定の判断では変えない。`event_id`が空で`true`なら、「どのイベントでもない」と本人が決めた明細。未確定の明細もイベントの合計に入る |
 
 `content_hash`と`occurrence_no`の組は重複できない。
 
