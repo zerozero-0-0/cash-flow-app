@@ -56,6 +56,12 @@ it("UTF-8として読めない本文は、置き換えて保存せずに400を�
   expect(await savedBodies()).toEqual([]);
 });
 
+it("先頭にBOMがある本文は、届いたまま保存して拒否する", async () => {
+  const body = `\uFEFF${JSON.stringify(payload())}`;
+  expect((await post(body)).status).toBe(422);
+  expect(await savedBodies()).toEqual([body]);
+});
+
 it("10MBを超える本文は、保存せずに413を返す", async () => {
   expect((await post("a".repeat(10 * 1024 * 1024 + 1))).status).toBe(413);
   expect(await savedBodies()).toEqual([]);

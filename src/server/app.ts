@@ -23,10 +23,11 @@ export function createApp(db: Db) {
       onError: (context) => context.json({ error: "本文が大きすぎます（上限10MB）" }, 413),
     }),
     async (context) => {
+      const bytes = await context.req.arrayBuffer();
       let body: string;
       try {
-        // fatalがないと、読めない文字が別の文字に置き換わり、届いたものと違う原本が残る
-        body = new TextDecoder("utf-8", { fatal: true }).decode(await context.req.arrayBuffer());
+        // 既定のままだと、読めない文字は置き換わり、先頭のBOMは消えて、届いたものと違う原本が残る
+        body = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
       } catch {
         return context.json({ error: "UTF-8として読めません" }, 400);
       }
