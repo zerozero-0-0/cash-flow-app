@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Db } from "../../src/server/db/client.ts";
 import * as schema from "../../src/server/db/schema.ts";
 
@@ -48,8 +49,7 @@ export async function addTransaction(
     .returning();
   await db.insert(schema.transactions).values({
     rawExportId,
-    contentHash: `${values.date}-${values.amount}`,
-    occurrenceNo: 1,
+    id: randomUUID(),
     accountId: account!.id,
     categoryId: category!.id,
     description: "架空ストア",
