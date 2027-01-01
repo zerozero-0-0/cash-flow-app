@@ -132,7 +132,7 @@ export const transactions = pgTable(
   ],
 );
 
-/** 1行＝月×収支×カテゴリの合計1つ。MFの計算値で、明細のない古い月の表示と、明細の検算に使う */
+/** 1行＝月×収支×カテゴリの合計1つ。MFの計算値で、月の初日からの明細がない古い月の表示と、明細の検算に使う */
 export const mfMonthlyTotals = pgTable(
   "mf_monthly_totals",
   {
