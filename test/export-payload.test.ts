@@ -11,8 +11,8 @@ const problems = (input: unknown) =>
   exportPayloadSchema.safeParse(input).error?.issues.map((issue) => issue.path.join(".")) ?? [];
 
 it("仕様書の例を受け入れる", () => {
-  const body = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
-  const example = /```json\n(.*?)```/s.exec(body)![1]!;
+  const markdown = readFileSync(new URL("../docs/export-format.md", import.meta.url), "utf8");
+  const example = /```json\n(.*?)```/s.exec(markdown)![1]!;
   expect(problems(JSON.parse(example))).toEqual([]);
 });
 
