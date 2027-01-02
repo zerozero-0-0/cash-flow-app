@@ -18,6 +18,6 @@ export async function readMonthlyExpenses(db: Db, month: string) {
   return {
     /** 明細の合計（detail）か、MFの月次集計（summary）か。支出の行が1つもない月はnull */
     source: rows[0]?.source ?? null,
-    categories: rows.map(({ category, amount }) => ({ category, amount })),
+    categories: rows.map((row) => ({ category: row.category, amount: row.amount })),
   };
 }
