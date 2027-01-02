@@ -26,7 +26,7 @@ it("その月の支出だけを、カテゴリごとに合計し、大きい順�
   await addTransaction(db, rawExportId, { date: "2026-12-31", amount: 500 });
   await addTransaction(db, rawExportId, {
     date: "2026-12-10",
-    amount: 2000,
+    amount: 900,
     categoryId: transport!.id,
   });
   await addTransaction(db, rawExportId, { date: "2026-12-25", amount: 9000, type: "income" });
@@ -35,8 +35,8 @@ it("その月の支出だけを、カテゴリごとに合計し、大きい順�
   expect(await readMonthlyExpenses(db, "2026-12")).toEqual({
     source: "detail",
     categories: [
-      { category: "交通費", amount: 2000 },
       { category: "食費", amount: 1500 },
+      { category: "交通費", amount: 900 },
     ],
   });
 });
@@ -52,7 +52,7 @@ it("明細がない古い月は、MFの月次集計を返す", async () => {
   });
 });
 
-it("支出がない月は空を返す", async () => {
+it("支出の行が1つもない月は空を返す", async () => {
   expect(await readMonthlyExpenses(testDb.db, "2026-12")).toEqual({
     source: null,
     categories: [],
