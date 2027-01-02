@@ -1,20 +1,12 @@
-import { serve } from "@hono/node-server";
-import { createMiddleware } from "hono/factory";
-import { createApp } from "./app.ts";
-import { readConfig } from "./config.ts";
-import { connect } from "./db/client.ts";
+// 本番用の起動。必ず認証する
+import { requireEnv } from "./env.ts";
 import { requireServiceToken } from "./require-service-token.ts";
+import { startServer } from "./start-server.ts";
 
-const port = 8787;
-const { databaseUrl, hostname, access } = readConfig();
-const { db, close } = connect(databaseUrl);
-const requireMuse = access ? requireServiceToken(access) : createMiddleware((_, next) => next());
+const requireMuse = requireServiceToken({
+  issuer: `https://${requireEnv("ACCESS_TEAM_DOMAIN")}`,
+  audience: requireEnv("ACCESS_RECEIVE_AUDIENCE"),
+  clientId: requireEnv("ACCESS_MUSE_CLIENT_ID"),
+});
 
-const server = serve({ fetch: createApp(db, requireMuse).fetch, hostname, port }, () =>
-  console.log(`http://${hostname}:${port} で起動しました${access ? "" : "（認証なし）"}`),
-);
-
-// 取り込みの途中で止まらないよう、処理中のリクエストが終わってからDBを切る
-const stop = () => server.close(() => close());
-process.once("SIGTERM", stop);
-process.once("SIGINT", stop);
+startServer("0.0.0.0", requireMuse);

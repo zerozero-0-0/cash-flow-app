@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "dev:server": "node --env-file-if-exists=.env src/server/main.dev.ts",
     "start": "node --env-file-if-exists=.env src/server/main.ts",
     "db:up": "docker compose -f compose.dev.yaml up -d --wait",
     "db:down": "docker compose -f compose.dev.yaml down",
