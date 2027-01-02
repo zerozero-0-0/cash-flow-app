@@ -5,7 +5,8 @@ import { readConfig } from "./config.ts";
 import { connect } from "./db/client.ts";
 import { requireServiceToken } from "./require-service-token.ts";
 
-const { databaseUrl, port, hostname, access } = readConfig();
+const port = 8787;
+const { databaseUrl, hostname, access } = readConfig();
 const { db, close } = connect(databaseUrl);
 const requireMuse = access ? requireServiceToken(access) : createMiddleware((_, next) => next());
 
