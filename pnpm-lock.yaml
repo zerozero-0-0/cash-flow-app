@@ -181,6 +181,9 @@ importers:
       hono:
         specifier: ^5.0.7
         version: 5.0.7
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1346,6 +1349,9 @@ packages:
     resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
     engines: {node: '>=22.12.0'}
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   lefthook-android-arm64@2.3.3:
     resolution: {integrity: sha512-fISK31Qj9Tc1x4CeLMRkCqx3CThKE3VpNyPpv28FxOMl7atVmbJsrCNjAKBRt5TBrSVERzB7Vd3TC2iZcskT1A==}
     cpu: [arm64]
@@ -2367,6 +2373,8 @@ snapshots:
       resolve-pkg-maps: 1.0.0
 
   hono@5.0.7: {}
+
+  jose@6.3.1: {}
 
   lefthook-android-arm64@2.3.3:
     optional: true

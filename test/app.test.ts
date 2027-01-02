@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { MiddlewareHandler } from "hono";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { openTestDb } from "./helpers/db.ts";
@@ -15,8 +16,14 @@ afterAll(async () => {
   await testDb.close();
 });
 
-const post = async (body: string | Uint8Array<ArrayBuffer>) => {
-  const response = await createApp(testDb.db).request("/api/exports", { method: "POST", body });
+const allow: MiddlewareHandler = (_, next) => next();
+const deny: MiddlewareHandler = async (context) => context.json({}, 401);
+
+const post = async (body: string | Uint8Array<ArrayBuffer>, requireMuse = allow) => {
+  const response = await createApp(testDb.db, requireMuse).request("/api/exports", {
+    method: "POST",
+    body,
+  });
   return { status: response.status, json: await response.json() };
 };
 
@@ -33,6 +40,11 @@ it("届いた本文を取り込み、結果を返す", async () => {
     },
   });
   expect(await savedBodies()).toEqual([body]);
+});
+
+it("認証を通らなければ、何も保存しない", async () => {
+  expect((await post(JSON.stringify(payload()), deny)).status).toBe(401);
+  expect(await savedBodies()).toEqual([]);
 });
 
 it("問題があれば422で、直すところを返す", async () => {
