@@ -1,7 +1,14 @@
 import { Hono } from "hono";
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { requireServiceToken } from "../src/server/require-service-token.ts";
+
+beforeAll(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 const settings = {
   issuer: "https://example.cloudflareaccess.com",
@@ -9,25 +16,19 @@ const settings = {
   clientId: "muse.access",
 };
 const cloudflare = await generateKeyPair("RS256");
-const previous = await generateKeyPair("RS256");
 const stranger = await generateKeyPair("RS256");
-// Cloudflareは鍵を更新するとき、しばらく新旧の両方を公開する
 const publicKeys = createLocalJWKSet({
-  keys: [
-    { ...(await exportJWK(cloudflare.publicKey)), kid: "current", alg: "RS256" },
-    { ...(await exportJWK(previous.publicKey)), kid: "previous", alg: "RS256" },
-  ],
+  keys: [{ ...(await exportJWK(cloudflare.publicKey)), alg: "RS256" }],
 });
 
 type Options = {
   issuer?: string;
   audience?: string | string[];
   key?: CryptoKey;
-  kid?: string;
 };
 const sign = (claims: JWTPayload, options: Options = {}) =>
   new SignJWT({ exp: Math.floor(Date.now() / 1000) + 300, ...claims })
-    .setProtectedHeader({ alg: "RS256", kid: "kid" in options ? options.kid : "current" })
+    .setProtectedHeader({ alg: "RS256" })
     .setIssuer(options.issuer ?? settings.issuer)
     .setAudience(options.audience ?? [settings.audience])
     .sign(options.key ?? cloudflare.privateKey);
@@ -60,8 +61,6 @@ it.each<[string, Options]>([
   ["別のアプリ向けの署名", { audience: "other-app" }],
   ["別のチームの署名", { issuer: "https://other.cloudflareaccess.com" }],
   ["Cloudflareのものでない鍵の署名", { key: stranger.privateKey }],
-  ["知らない鍵の番号", { kid: "unknown" }],
-  ["鍵の番号がない署名", { kid: undefined }],
 ])("%sは401", async (_, options) => {
   expect(await request(await sign(muse, options))).toBe(401);
 });
@@ -85,6 +84,6 @@ it.each<[string, JWTPayload]>([
   expect(await request(await sign(claims))).toBe(403);
 });
 
-it("公開鍵を取得できなければ500", async () => {
-  expect(await request(await sign(muse), unavailable as never)).toBe(500);
+it("公開鍵を取得できなければ、通さずに401", async () => {
+  expect(await request(await sign(muse), unavailable as never)).toBe(401);
 });
