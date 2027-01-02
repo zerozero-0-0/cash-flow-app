@@ -30,7 +30,11 @@ export function requireServiceToken(
           try {
             return await getPublicKey(header, token);
           } catch (error) {
-            if (!(error instanceof errors.JWKSNoMatchingKey)) keyError = error;
+            // 鍵は取得できたが、トークンが指す鍵を1つに決められない場合は、トークンの誤り
+            const isTokenProblem =
+              error instanceof errors.JWKSNoMatchingKey ||
+              error instanceof errors.JWKSMultipleMatchingKeys;
+            if (!isTokenProblem) keyError = error;
             throw error;
           }
         },

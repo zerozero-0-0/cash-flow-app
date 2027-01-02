@@ -129,6 +129,8 @@ Museの環境で動く送信スクリプトが、サーバーに送るJSONの形
 
 `POST /api/exports`に、JSONをUTF-8でそのまま送る。上限は10MB。
 
+リダイレクトはたどらない。Cloudflare Accessのログイン画面に飛ばされたとき、画面の200を成功と間違えるため。リダイレクトが返ったら、401と同じ扱いにする。
+
 | 返事 | 意味 | 送信スクリプトがすること |
 |---|---|---|
 | 200 | 取り込んだ。`result`には、確定済みのまま残した明細（`keptTransactionIds`）と、DBにない明細（`missingTransactionIds`）の`id`が入る | なし |
