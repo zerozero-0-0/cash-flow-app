@@ -10,7 +10,10 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "dev": "pnpm run --parallel \"/^dev:/\"",
     "dev:server": "node --env-file-if-exists=.env src/server/main.dev.ts",
+    "dev:web": "vite",
+    "build": "vite build",
     "start": "node --env-file-if-exists=.env src/server/main.ts",
     "db:up": "docker compose -f compose.dev.yaml up -d --wait",
     "db:down": "docker compose -f compose.dev.yaml down",
@@ -24,16 +27,22 @@
     "hono": "^5.0.7",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "drizzle-kit": "^0.31.11",
     "lefthook": "^2.3.3",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "engines": {
