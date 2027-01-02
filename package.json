@@ -17,6 +17,7 @@
     "start": "node --env-file-if-exists=.env src/server/main.ts",
     "db:up": "docker compose -f compose.dev.yaml up -d --wait",
     "db:down": "docker compose -f compose.dev.yaml down",
+    "db:reset": "docker compose -f compose.dev.yaml exec -T postgres sh -c 'dropdb -U cashflow cashflow && createdb -U cashflow cashflow' && pnpm db:migrate && pnpm seed",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env src/server/migrate.ts",
     "seed": "node --env-file-if-exists=.env src/server/seed.dev.ts",

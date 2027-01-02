@@ -27,8 +27,8 @@ const thisMonth = monthOf(today);
 const firstDetailMonth = addMonths(thisMonth, -6);
 const range = { from: `${firstDetailMonth}-01`, to: today };
 
-// グラフで月の違いが見えるよう、支出は月ごとに0.8〜1.2倍にする
-const changeByMonth = (amount: number, monthIndex: number, itemIndex: number) =>
+// グラフで月の違いが見えるよう、支出の金額を月と明細ごとに0.8〜1.2倍にする
+const varyAmount = (amount: number, monthIndex: number, itemIndex: number) =>
   Math.round(amount * (0.8 + ((monthIndex * 3 + itemIndex) % 5) / 10));
 
 const transactions = monthsBetween(range.from, range.to)
@@ -38,7 +38,7 @@ const transactions = monthsBetween(range.from, range.to)
       institution_name: "みどり銀行",
       account_name: "普通",
       description,
-      amount: type === "income" ? amount : changeByMonth(amount, monthIndex, itemIndex),
+      amount: type === "income" ? amount : varyAmount(amount, monthIndex, itemIndex),
       type,
       category,
       subcategory,
