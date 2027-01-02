@@ -1,17 +1,14 @@
 import { useEffect, useState } from "react";
-import type { readMonthlyExpenses } from "../server/query/monthly-expenses.ts";
+import type { ExpensesByCategory } from "../server/query/monthly-expenses.ts";
 
-/** APIが返す形。サーバーの関数から型だけを借りるので、片方だけ変えると型チェックで気づける */
-type Expenses = Awaited<ReturnType<typeof readMonthlyExpenses>>;
-
-async function fetchExpenses(month: string): Promise<Expenses> {
+async function fetchExpenses(month: string): Promise<ExpensesByCategory> {
   const response = await fetch(`/api/monthly-expenses/${month}`);
   if (!response.ok) throw new Error(`APIが${response.status}を返しました`);
   return response.json();
 }
 
 export function MonthlyExpenses({ month }: { month: string }) {
-  const [expenses, setExpenses] = useState<Expenses | null>(null);
+  const [expenses, setExpenses] = useState<ExpensesByCategory | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
