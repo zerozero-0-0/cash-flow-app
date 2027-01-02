@@ -1,11 +1,11 @@
 // 開発用のDBに、架空のデータを入れる
-import { addMonths, monthOf, monthsBetween, toJstDate } from "../shared/date.ts";
-import type { ExportPayload } from "../shared/export-payload.ts";
-import { transactionIds } from "../shared/transaction-id.ts";
-import { connect } from "./db/client.ts";
-import { rawExports } from "./db/schema.ts";
-import { requireEnv } from "./env.ts";
-import { receiveExport } from "./import/receive-export.ts";
+import { addMonths, monthOf, monthsBetween, toJstDate } from "../src/shared/date.ts";
+import type { ExportPayload } from "../src/shared/export-payload.ts";
+import { transactionIds } from "../src/shared/transaction-id.ts";
+import { connect } from "../src/server/db/client.ts";
+import { rawExports } from "../src/server/db/schema.ts";
+import { requireEnv } from "../src/server/env.ts";
+import { receiveExport } from "../src/server/import/receive-export.ts";
 
 /** 毎月の明細: 日、収支、摘要、金額、カテゴリ、サブカテゴリ */
 const MONTHLY_ITEMS = [
