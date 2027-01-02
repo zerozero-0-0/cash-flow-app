@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ExpensesByCategory } from "../server/query/monthly-expenses.ts";
+import { ExpensesPieChart } from "./ExpensesPieChart.tsx";
+import { yen } from "./format.ts";
 
 async function fetchExpenses(month: string): Promise<ExpensesByCategory> {
   const response = await fetch(`/api/monthly-expenses/${month}`);
@@ -21,13 +23,19 @@ export function MonthlyExpenses({ month }: { month: string }) {
   if (hasFailed) return <p>読み込めませんでした。ページを再読み込みしてください。</p>;
   if (!expenses) return <p>読み込み中</p>;
   if (expenses.categories.length === 0) return <p>この月の支出はありません。</p>;
+  // 返金が多くて0円以下になったカテゴリは、円グラフに描けない
+  const drawable = expenses.categories.filter((row) => row.amount > 0);
   return (
-    <ul>
-      {expenses.categories.map((row) => (
-        <li key={row.category}>
-          {row.category} {row.amount.toLocaleString("ja-JP")}円
-        </li>
-      ))}
-    </ul>
+    <>
+      <ExpensesPieChart categories={drawable} />
+      {drawable.length < expenses.categories.length && <p>0円以下のカテゴリは除外</p>}
+      <ul>
+        {expenses.categories.map((row) => (
+          <li key={row.category}>
+            {row.category} {yen(row.amount)}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
