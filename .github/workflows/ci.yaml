@@ -35,6 +35,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm build
       - run: pnpm test
         env:
           DATABASE_URL: postgres://cashflow:cashflow@127.0.0.1:55432/cashflow

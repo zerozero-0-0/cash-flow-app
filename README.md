@@ -52,6 +52,7 @@ pnpm dev          # http://localhost:5173
 |---|---|
 | `pnpm check` | フォーマット、リント、型チェック |
 | `pnpm test` | テスト（開発用PostgreSQLが必要） |
+| `pnpm dev` | 開発用のサーバーと画面を一緒に起動（http://localhost:5173） |
 | `pnpm dev:server` | 開発用のサーバーの起動。認証なし（http://localhost:8787） |
 | `pnpm start` | 本番用のサーバーの起動。認証あり |
 | `pnpm build` | 画面のビルド |
