@@ -44,7 +44,7 @@ pnpm install
 cp .env.example .env
 pnpm db:up        # 開発用PostgreSQL（127.0.0.1:55432）
 pnpm db:migrate
-pnpm seed         # 架空データを投入
+pnpm seed         # 空のDBに架空データを投入
 pnpm dev          # http://localhost:5173
 ```
 
@@ -56,6 +56,7 @@ pnpm dev          # http://localhost:5173
 | `pnpm dev:server` | 開発用のサーバーの起動。認証なし（http://localhost:8787） |
 | `pnpm start` | 本番用のサーバーの起動。認証あり |
 | `pnpm build` | 画面のビルド |
+| `pnpm db:reset` | 開発用DBを空に戻し、架空データを今日の日付で入れ直す。`pnpm dev`を止めてから使う |
 | `pnpm db:generate` | `schema.ts`の変更からマイグレーションを生成 |
 
 ## 文書
