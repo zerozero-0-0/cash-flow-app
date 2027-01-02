@@ -52,6 +52,7 @@ pnpm dev          # http://localhost:5173
 |---|---|
 | `pnpm check` | フォーマット、リント、型チェック |
 | `pnpm test` | テスト（開発用PostgreSQLが必要） |
+| `pnpm start` | サーバーの起動（http://localhost:8787） |
 | `pnpm build` | 画面のビルド |
 | `pnpm db:generate` | `schema.ts`の変更からマイグレーションを生成 |
 
