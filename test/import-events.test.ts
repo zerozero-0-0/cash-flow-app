@@ -28,6 +28,7 @@ const annotation = (transaction_id: string, event: string | null, is_event_confi
   transaction_id,
   event,
   is_event_confirmed,
+  category: null,
 });
 
 /** 明細の順に [イベント, 種類, 確定したか] */

@@ -28,10 +28,32 @@ const transaction = z.strictObject({
   is_excluded: z.boolean(),
 });
 
+/** MFの支出の大項目。「未分類」は、付け直す先にならないので入れない */
+const EXPENSE_CATEGORIES = [
+  "食費",
+  "日用品",
+  "趣味・娯楽",
+  "交際費",
+  "交通費",
+  "衣服・美容",
+  "健康・医療",
+  "自動車",
+  "教養・教育",
+  "特別な支出",
+  "現金・カード",
+  "水道・光熱費",
+  "通信費",
+  "住宅",
+  "税・社会保障",
+  "保険",
+  "その他",
+];
+
 const annotation = z.strictObject({
   transaction_id: transactionId,
   event: name.nullable(),
   is_event_confirmed: z.boolean(),
+  category: z.enum(EXPENSE_CATEGORIES, "MFの支出の大項目から選ぶか、nullにしてください").nullable(),
 });
 
 const mfMonthlyTotal = z.strictObject({

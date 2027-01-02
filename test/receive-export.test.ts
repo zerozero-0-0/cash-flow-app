@@ -36,7 +36,14 @@ const minutesLater = (minutes: number) => new Date(Date.now() + minutes * 60 * 1
 
 const full: Partial<ExportPayload> = {
   events: [{ name: "京都旅行", kind: "旅行" }],
-  annotations: [{ transaction_id: transaction().id, event: "京都旅行", is_event_confirmed: true }],
+  annotations: [
+    {
+      transaction_id: transaction().id,
+      event: "京都旅行",
+      is_event_confirmed: true,
+      category: null,
+    },
+  ],
   mf_monthly_totals: [{ month: "2026-11", type: "expense", category: "食費", amount: 1000 }],
   analyses: [{ from: "2026-12-14", to: "2026-12-20", body: "架空の分析" }],
 };
