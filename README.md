@@ -10,7 +10,7 @@
 マネーフォワード ME
    ↓ 参照専用コネクタ
 Muse（取得・イベント付け・分析文の作成）
-   ↓ 週1回 HTTPS POST /api/ingest
+   ↓ 週1回 HTTPS POST /api/exports
 Cloudflare Access → Tunnel
    ↓
 自宅サーバー（Docker Compose）
