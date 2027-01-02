@@ -1,5 +1,5 @@
 import { createMiddleware } from "hono/factory";
-import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { createRemoteJWKSet, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { describeError } from "./describe-error.ts";
 
 type AccessSettings = {
@@ -7,16 +7,16 @@ type AccessSettings = {
   issuer: string;
   /** Accessに登録したアプリのID。別のアプリ向けの署名を使い回されないよう確かめる */
   audience: string;
-  /** 通してよいService TokenのClient ID */
-  clientId: string;
+  /** 署名の中身を見て、通してよい相手かを決める */
+  isAllowed: (payload: JWTPayload) => boolean;
 };
 
 /**
- * Cloudflare Accessの署名を確かめ、指定したService Tokenだけを通す。
+ * Cloudflare Accessの署名を確かめ、許可した相手だけを通す。
  * Tunnelの設定を間違えて、Accessを通らないリクエストが届いても、ここで止める
  */
-export function requireServiceToken(
-  { issuer, audience, clientId }: AccessSettings,
+export function requireAccess(
+  { issuer, audience, isAllowed }: AccessSettings,
   getPublicKey: JWTVerifyGetKey = createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer)),
 ) {
   return createMiddleware(async (context, next) => {
@@ -30,10 +30,7 @@ export function requireServiceToken(
         algorithms: ["RS256"],
         requiredClaims: ["exp"],
       });
-      // Service Tokenで通ったときは、common_nameにClient IDが入る
-      if (payload.common_name !== clientId) {
-        return context.json({ error: "許可されていません" }, 403);
-      }
+      if (!isAllowed(payload)) return context.json({ error: "許可されていません" }, 403);
     } catch (error) {
       console.error(describeError(error));
       return context.json({ error: "認証に失敗しました" }, 401);

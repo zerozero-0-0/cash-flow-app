@@ -3,13 +3,20 @@ import { bodyLimit } from "hono/body-limit";
 import type { Db } from "./db/client.ts";
 import { describeError } from "./describe-error.ts";
 import { receiveExport } from "./import/receive-export.ts";
+import { readMonthlyExpenses } from "./query/monthly-expenses.ts";
 
 /** 明細は1か月に数十件なので、普通は1MBにも届かない */
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const HTTP_STATUS = { accepted: 200, held: 202, rejected: 422 } as const;
 
-/** requireMuseは、Museからのリクエストだけを通す認証 */
-export function createApp(db: Db, requireMuse: MiddlewareHandler) {
+export type Authentication = {
+  /** Museからのリクエストだけを通す */
+  requireMuse: MiddlewareHandler;
+  /** 画面を見る本人だけを通す */
+  requireOwner: MiddlewareHandler;
+};
+
+export function createApp(db: Db, { requireMuse, requireOwner }: Authentication) {
   const app = new Hono();
 
   app.onError((error, context) => {
@@ -36,6 +43,10 @@ export function createApp(db: Db, requireMuse: MiddlewareHandler) {
       const received = await receiveExport(db, body);
       return context.json(received, HTTP_STATUS[received.status]);
     },
+  );
+
+  app.get("/api/monthly-expenses/:month", requireOwner, async (context) =>
+    context.json(await readMonthlyExpenses(db, context.req.param("month"))),
   );
 
   return app;

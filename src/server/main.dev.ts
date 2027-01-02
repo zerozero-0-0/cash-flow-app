@@ -4,4 +4,4 @@ import { startServer } from "./start-server.ts";
 
 const allowAll = createMiddleware((_, next) => next());
 
-startServer("127.0.0.1", allowAll);
+startServer("127.0.0.1", { requireMuse: allowAll, requireOwner: allowAll });
