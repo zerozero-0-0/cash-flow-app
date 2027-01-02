@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Db } from "./db/client.ts";
 import { describeError } from "./describe-error.ts";
@@ -8,7 +8,8 @@ import { receiveExport } from "./import/receive-export.ts";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const HTTP_STATUS = { accepted: 200, held: 202, rejected: 422 } as const;
 
-export function createApp(db: Db) {
+/** requireMuseは、Museからのリクエストだけを通す認証 */
+export function createApp(db: Db, requireMuse: MiddlewareHandler) {
   const app = new Hono();
 
   app.onError((error, context) => {
@@ -18,6 +19,7 @@ export function createApp(db: Db) {
 
   app.post(
     "/api/exports",
+    requireMuse,
     bodyLimit({
       maxSize: MAX_BODY_BYTES,
       onError: (context) => context.json({ error: "本文が大きすぎます（上限10MB）" }, 413),
