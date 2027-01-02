@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { requireServiceToken } from "../src/server/require-service-token.ts";
+import { requireAccess } from "../src/server/require-access.ts";
 
 beforeAll(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -13,7 +13,7 @@ afterAll(() => {
 const settings = {
   issuer: "https://example.cloudflareaccess.com",
   audience: "receive-app",
-  clientId: "muse.access",
+  isAllowed: (payload: JWTPayload) => payload.common_name === "muse.access",
 };
 const cloudflare = await generateKeyPair("RS256");
 const stranger = await generateKeyPair("RS256");
@@ -35,7 +35,7 @@ const sign = (claims: JWTPayload, options: Options = {}) =>
 
 const request = async (signedToken?: string, getPublicKey = publicKeys) => {
   const app = new Hono();
-  app.get("/", requireServiceToken(settings, getPublicKey), (context) => context.text("通過"));
+  app.get("/", requireAccess(settings, getPublicKey), (context) => context.text("通過"));
   const headers = signedToken ? { "Cf-Access-Jwt-Assertion": signedToken } : undefined;
   return (await app.request("/", { headers })).status;
 };
@@ -48,7 +48,7 @@ const unavailable = async () => {
   throw new Error("取得できません");
 };
 
-it("許可したService Tokenなら通す", async () => {
+it("許可した相手なら通す", async () => {
   expect(await request(await sign(muse))).toBe(200);
 });
 
@@ -77,11 +77,8 @@ it("署名のないトークンは401", async () => {
   expect(await request(`${encode({ alg: "none" })}.${encode(claims)}.`)).toBe(401);
 });
 
-it.each<[string, JWTPayload]>([
-  ["別のService Token", { common_name: "other.access" }],
-  ["画面にログインした本人", { email: "me@example.com" }],
-])("%sは403", async (_, claims) => {
-  expect(await request(await sign(claims))).toBe(403);
+it("許可していない相手は403", async () => {
+  expect(await request(await sign({ common_name: "other.access" }))).toBe(403);
 });
 
 it("公開鍵を取得できなければ、通さずに401", async () => {

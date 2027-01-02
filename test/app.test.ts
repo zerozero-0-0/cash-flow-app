@@ -20,7 +20,10 @@ const allow: MiddlewareHandler = (_, next) => next();
 const deny: MiddlewareHandler = async (context) => context.json({}, 401);
 
 const post = async (body: string | Uint8Array<ArrayBuffer>, requireMuse = allow) => {
-  const response = await createApp(testDb.db, requireMuse).request("/api/exports", {
+  const response = await createApp(testDb.db, {
+    requireMuse,
+    requireOwner: deny,
+  }).request("/api/exports", {
     method: "POST",
     body,
   });
@@ -94,4 +97,22 @@ it("サーバーの失敗は500を返し、明細の内容を返事にもログ�
     log.mockRestore();
     await testDb.db.execute(sql`alter table transactions drop constraint fail`);
   }
+});
+
+const getMonthlyExpenses = (requireOwner: MiddlewareHandler) =>
+  createApp(testDb.db, { requireMuse: deny, requireOwner }).request(
+    "/api/monthly-expenses/2026-12",
+  );
+
+it("本人には、月の支出を返す", async () => {
+  await post(
+    JSON.stringify(payload({ transactions: [transaction({ date: "2026-12-16", amount: 1800 })] })),
+  );
+  const response = await getMonthlyExpenses(allow);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ categories: [{ amount: 1800 }] });
+});
+
+it("本人でなければ、月の支出を返さない", async () => {
+  expect((await getMonthlyExpenses(deny)).status).toBe(401);
 });
