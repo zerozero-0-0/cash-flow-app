@@ -28,9 +28,7 @@ export function MonthlyExpenses({ month }: { month: string }) {
   return (
     <>
       <ExpensesPieChart categories={drawable} />
-      {drawable.length < expenses.categories.length && (
-        <p>0円以下のカテゴリは、円グラフとその合計に入れていません。</p>
-      )}
+      {drawable.length < expenses.categories.length && <p>0円以下のカテゴリは除外</p>}
       <ul>
         {expenses.categories.map((row) => (
           <li key={row.category}>
