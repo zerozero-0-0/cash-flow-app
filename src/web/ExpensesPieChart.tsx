@@ -17,9 +17,9 @@ const sumAmounts = (categories: Categories) => categories.reduce((sum, row) => s
 function centerText(categories: Categories, selected: string | null) {
   const total = sumAmounts(categories);
   const row = categories.find(({ category }) => category === selected);
-  if (!row) return { text: "合計", subtext: yen(total) };
+  if (!row) return `合計\n${yen(total)}`;
   const percent = ((row.amount / total) * 100).toFixed(1);
-  return { text: row.category, subtext: `${yen(row.amount)}\n${percent}%` };
+  return `${row.category}\n${yen(row.amount)}\n${percent}%`;
 }
 
 export function ExpensesPieChart({ categories }: { categories: Categories }) {
@@ -43,15 +43,17 @@ export function ExpensesPieChart({ categories }: { categories: Categories }) {
   useEffect(() => {
     chart.current!.setOption({
       title: {
-        ...centerText(categories, selected),
+        text: centerText(categories, selected),
         left: "center",
         top: "middle",
-        textStyle: { fontSize: 16 },
-        subtextStyle: { fontSize: 16, color: "#191919", lineHeight: 22 },
+        textStyle: { fontSize: 16, lineHeight: 24 },
       },
       series: {
         type: "pie",
-        radius: ["45%", "70%"],
+        // スマホの幅でもカテゴリ名が途切れないよう、左右に余白を残す
+        radius: ["34%", "52%"],
+        label: { bleedMargin: 0 },
+        labelLine: { length: 8, length2: 4 },
         itemStyle: { borderColor: "#ffffff", borderWidth: 2 },
         data: categories.map((row) => ({
           name: row.category,
@@ -65,5 +67,5 @@ export function ExpensesPieChart({ categories }: { categories: Categories }) {
     });
   }, [categories, selected]);
 
-  return <div ref={element} style={{ height: 380, maxWidth: 640 }} />;
+  return <div ref={element} style={{ height: 340, maxWidth: 640 }} />;
 }
