@@ -44,7 +44,7 @@ pnpm install
 cp .env.example .env
 pnpm db:up        # 開発用PostgreSQL（127.0.0.1:55432）
 pnpm db:migrate
-pnpm seed         # 架空データを投入
+pnpm seed         # 空のDBに架空データを投入
 pnpm dev          # http://localhost:5173
 ```
 
