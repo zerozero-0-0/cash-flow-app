@@ -23,11 +23,14 @@ export function MonthlyExpenses({ month }: { month: string }) {
   if (hasFailed) return <p>読み込めませんでした。ページを再読み込みしてください。</p>;
   if (!expenses) return <p>読み込み中</p>;
   if (expenses.categories.length === 0) return <p>この月の支出はありません。</p>;
-  // マイナスのカテゴリ（返金のほうが多い月）は円グラフに描けないので、一覧にだけ出す
+  // 返金が多くて0円以下になったカテゴリは、円グラフに描けない
   const drawable = expenses.categories.filter((row) => row.amount > 0);
   return (
     <>
       <ExpensesPieChart categories={drawable} />
+      {drawable.length < expenses.categories.length && (
+        <p>0円以下のカテゴリは、円グラフとその合計に入れていません。</p>
+      )}
       <ul>
         {expenses.categories.map((row) => (
           <li key={row.category}>

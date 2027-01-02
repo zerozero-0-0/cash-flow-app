@@ -9,7 +9,7 @@ const COLORS: Record<string, string> = {
   交際費: "#6a4ce2",
   日用品: "#ec4647",
 };
-// 色を増やすと見分けにくくなるので、ほかのカテゴリは灰色にし、グラフの中の名前で見分ける
+// 色を増やすと見分けにくくなるので、ほかのカテゴリは灰色にし、グラフに添えた名前で見分ける
 const OTHER_COLOR = "#a3a3a0";
 
 export const categoryColor = (category: string) => COLORS[category] ?? OTHER_COLOR;
