@@ -25,7 +25,14 @@ it("内容が同じ明細も、何件目かで違うidなら受け入れる", ()
 it("送る期間より古い明細にも、判断を付けられる", () => {
   const input = payload({
     events: [{ name: "京都旅行", kind: "旅行" }],
-    annotations: [{ transaction_id: transactionId, event: "京都旅行", is_event_confirmed: true }],
+    annotations: [
+      {
+        transaction_id: transactionId,
+        event: "京都旅行",
+        is_event_confirmed: true,
+        category: "衣服・美容",
+      },
+    ],
   });
   expect(problems(input)).toEqual([]);
 });
@@ -122,11 +129,25 @@ it.each([
     "一覧にないイベント",
     payload({
       annotations: [
-        { transaction_id: transactionId, event: "京都 旅行", is_event_confirmed: false },
+        {
+          transaction_id: transactionId,
+          event: "京都 旅行",
+          is_event_confirmed: false,
+          category: null,
+        },
       ],
     }),
     "annotations.0.event",
   ],
+  ...["化粧品", "未分類"].map((category): [string, unknown, string] => [
+    `判断のカテゴリ「${category}」`,
+    payload({
+      annotations: [
+        { transaction_id: transactionId, event: null, is_event_confirmed: false, category },
+      ],
+    }),
+    "annotations.0.category",
+  ]),
   [
     "同じ明細への2つの判断",
     payload({
@@ -134,6 +155,7 @@ it.each([
         transaction_id: transactionId,
         event: null,
         is_event_confirmed: confirmed,
+        category: null,
       })),
     }),
     "annotations.1",
