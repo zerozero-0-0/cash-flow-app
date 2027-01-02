@@ -4,7 +4,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "src/web",
   plugins: [react()],
-  build: { outDir: "../../dist/web", emptyOutDir: true },
+  // EChartsだけで350kBほどあり、既定の500kBの警告が毎回出るので、上限を上げる
+  build: { outDir: "../../dist/web", emptyOutDir: true, chunkSizeWarningLimit: 1000 },
   // 開発中は画面とAPIが別のサーバーなので、APIへのリクエストを転送する
   server: { proxy: { "/api": "http://127.0.0.1:8787" } },
 });
