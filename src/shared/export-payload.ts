@@ -53,7 +53,7 @@ const annotation = z.strictObject({
   transaction_id: transactionId,
   event: name.nullable(),
   is_event_confirmed: z.boolean(),
-  category: z.enum(EXPENSE_CATEGORIES, "MFの支出の大項目から選んでください").nullable(),
+  category: z.enum(EXPENSE_CATEGORIES, "MFの支出の大項目から選ぶか、nullにしてください").nullable(),
 });
 
 const mfMonthlyTotal = z.strictObject({
